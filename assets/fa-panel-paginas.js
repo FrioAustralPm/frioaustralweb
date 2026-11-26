@@ -9,7 +9,9 @@
   /* ---------- lista de páginas (celular y atajo) ---------- */
   const cambiosDe = (slug) => ((FAP.cache.media && FAP.cache.media.items) || []).filter((x) => x.custom && M.por(x.id) && M.por(x.id).pagina === slug).length;
   function lista(main) {
-    main.innerHTML = `<div class="fap-view"><p class="fap-help">Elige la página del sitio que quieres cambiar. Verás sus fotos y videos, y dónde se ve cada uno.</p><div class="fap-pages" id="pgL">${M.PAGINAS.map((p) => `<a class="fap-card fap-pg" href="#/paginas/${p.slug}"><span class="fap-kick">Página</span><span class="big">${esc(p.nombre)}</span><span class="fap-help">${p.ids.length ? p.ids.length + (p.ids.length === 1 ? " foto o video" : " fotos y videos") : "Recursos gratis"}${p.slug === "gratis" ? " y archivos" : ""}</span><span class="fap-chip info" data-c="${p.slug}" hidden></span></a>`).join("")}</div></div>`;
+    const TX = window.FA_TEXTOS;
+    const txt = TX ? `<section class="fap-sec" style="margin-top:32px"><header><span class="fap-kick">Textos y horario</span><h2>Cambiar textos, horario o contacto</h2><p class="fap-help">Títulos, párrafos, botones, planes, cursos, menú y pie de página. Cada texto aparece con lo que dice hoy.</p></header><div class="fap-pages" id="pgT">${[{ slug: "horario", nombre: "Horario y contacto", n: "Días, horas, teléfonos, WhatsApp y dirección" }].concat(TX.PAGINAS.map((p) => ({ slug: p.slug, nombre: p.nombre, n: TX.dePagina(p.slug).length + " textos" + (p.nota ? " · " + p.nota : "") }))).map((p) => `<a class="fap-card fap-pg" href="#/paginas/${p.slug}${p.slug === "horario" || !M.pagina(p.slug) ? "" : "/textos"}"><span class="fap-kick">${p.slug === "horario" ? "Taller" : "Textos"}</span><span class="big">${esc(p.nombre)}</span><span class="fap-help">${esc(p.n)}</span></a>`).join("")}</div></section>` : "";
+    main.innerHTML = `<div class="fap-view"><p class="fap-help">Elige la página del sitio que quieres cambiar. Verás sus fotos y videos, y dónde se ve cada uno. Los textos, el horario y los datos de contacto están más abajo.</p><div class="fap-pages" id="pgL">${M.PAGINAS.map((p) => `<a class="fap-card fap-pg" href="#/paginas/${p.slug}"><span class="fap-kick">Página</span><span class="big">${esc(p.nombre)}</span><span class="fap-help">${p.ids.length ? p.ids.length + (p.ids.length === 1 ? " foto o video" : " fotos y videos") : "Recursos gratis"}${p.slug === "gratis" ? " y archivos" : ""}</span><span class="fap-chip info" data-c="${p.slug}" hidden></span></a>`).join("")}</div>${txt}</div>`;
     FAP.get("media").then(() => { $$("[data-c]", main).forEach((c) => { const n = cambiosDe(c.dataset.c); if (n) { c.hidden = false; c.textContent = `${n} ${n === 1 ? "cambio" : "cambios"}`; } }); }).catch(() => {});
   }
 
@@ -42,7 +44,7 @@
     FAP.setTitle(pg.nombre);
     let alive = true, map = null, mode = "pc", items = null;
     const desktop = matchMedia("(min-width:1100px)").matches;
-    main.innerHTML = `<div class="fap-page"><div class="fap-head"><nav class="fap-pgtabs" aria-label="Páginas del sitio">${M.PAGINAS.map((p) => `<a href="#/paginas/${p.slug}" ${p.slug === slug ? 'aria-current="page"' : ""}>${esc(p.nombre)}</a>`).join("")}</nav><a class="fap-btn sec sm" href="${esc(pg.href)}" target="_blank" rel="noopener">Ver esta página en el sitio ${ico("ext")}</a></div>
+    main.innerHTML = `<div class="fap-page"><div class="fap-head"><div><nav class="fap-pgtabs" aria-label="Páginas del sitio">${M.PAGINAS.map((p) => `<a href="#/paginas/${p.slug}" ${p.slug === slug ? 'aria-current="page"' : ""}>${esc(p.nombre)}</a>`).join("")}</nav><div class="fap-tabs chips" role="group" aria-label="Qué cambiar en esta página" style="margin-top:12px"><a class="fap-btn sec sm" href="#/paginas/${slug}" aria-current="page">Fotos y videos</a><a class="fap-btn sec sm" href="#/paginas/${slug}/textos">Textos</a></div></div><a class="fap-btn sec sm" href="${esc(pg.href)}" target="_blank" rel="noopener">Ver esta página en el sitio ${ico("ext")}</a></div>
       <div class="fap-cols"><div class="fap-mapcol"><section class="fap-card fap-mapcard"><details id="pMapD" ${desktop ? "open" : ""}><summary>${ico("map")}&nbsp;Ver mapa de la página</summary>
         <div class="tools" style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 12px"><span class="fap-kick" style="align-self:center">Mapa de la página</span><div class="fap-tabs chips" role="group" aria-label="Cómo se ve la página"><button type="button" data-m="pc" aria-pressed="true">Computador</button><button type="button" data-m="cel" aria-pressed="false">Celular</button></div></div><div id="pMap"></div></details></section></div>
         <div class="fap-secs" id="pSecs"><div class="fap-skel" style="height:260px"></div></div></div></div>`;
@@ -211,6 +213,13 @@
     return () => { alive = false; if (map) map.destroy(); };
   }
 
-  async function render(main, cur) { if (!cur.arg) { FAP.setTitle("Páginas del sitio"); return lista(main); } return pagina(main, cur.arg); }
+  /* #/paginas/<pagina> = fotos y videos · #/paginas/<pagina>/textos = textos · #/paginas/horario = horario y contacto.
+     El menú y pie de página (comun) y la Tienda solo tienen textos aquí (sus productos se cambian en «Tienda»). */
+  async function render(main, cur) {
+    if (!cur.arg) { FAP.setTitle("Páginas del sitio"); return lista(main); }
+    const sub = String(cur.raw || "").split("/")[2] || "";
+    if (FAP.textos && (sub === "textos" || cur.arg === "horario" || !M.pagina(cur.arg))) return FAP.textos.render(main, cur.arg);
+    return pagina(main, cur.arg);
+  }
   FAP.views.paginas = { render };
 })();

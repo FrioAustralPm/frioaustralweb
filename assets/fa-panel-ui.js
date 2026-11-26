@@ -111,7 +111,7 @@
     }
   }
   /* Lista en memoria: se pide una vez y se conserva al volver; force = pedirla de nuevo. */
-  const URLS = { list: "list", videos: "videos", access: "access-list", materials: "materials", free: "free-list", media: "media", summary: "summary" };
+  const URLS = { list: "list", videos: "videos", access: "access-list", materials: "materials", free: "free-list", media: "media", summary: "summary", texts: "texts" };
   async function get(key, force) {
     if (!force && FAP.cache[key]) return FAP.cache[key];
     const v = FAP.ver[key] = (FAP.ver[key] || 0) + 1;

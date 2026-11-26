@@ -1,5 +1,6 @@
 /* API simulada del panel (page.route). Nada sale a internet ni toca la base real. */
 const FA = require("../../assets/fa-slots.js");
+const TX = require("../../api/_lib/textos.js");   /* la misma validación que usa /api/admin (textos, horario y contacto) */
 const { png } = require("./png");
 const iso = (d) => new Date(Date.now() + d * 86400000).toISOString();
 const uid = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
@@ -37,6 +38,7 @@ function estado() {
     ],
     media: {},
     paths: {},
+    texts: [],                 /* filas de site_texts: { id, body, updated_at } */
   };
   S.media["inicio-curso"] = { url: SB + "/object/public/site-media/inicio-curso/1700000000000-foto.png", alt: "", updatedAt: iso(-2), size: 400000, contentType: "image/webp", hasPrevious: true };
   S.media["taller-equipo"] = { url: SB + "/object/public/site-media/taller-equipo/1700000000001-eq.png", alt: "", updatedAt: iso(-1), size: 300000, contentType: "image/webp", hasPrevious: false };
@@ -81,6 +83,7 @@ async function instalar(page, opts) {
     const action = u.searchParams.get("action") || u.pathname;
     let body = null; try { body = req.postDataJSON(); } catch (e) {}
     if (u.pathname === "/api/public-config") return json(route, 200, { ready: true, supabaseUrl: "https://sb.test", supabaseAnonKey: "anon" });
+    if (u.pathname === "/api/account" && action === "site-texts") { S.calls.push({ action, method: req.method() }); return json(route, 200, { ok: true, items: S.publicFail ? {} : TX.publicos(S.texts) }); }
     if (u.pathname !== "/api/admin") return json(route, 200, { ok: true, items: [] });
     S.calls.push({ action, method: req.method(), body, query: Object.fromEntries(u.searchParams) });
     const dl = S.delay[action]; if (dl) await new Promise((r) => setTimeout(r, dl));
@@ -143,6 +146,15 @@ async function instalar(page, opts) {
       case "media-save": { const prev = S.media[b.slot]; S.media[b.slot] = { url: SB + "/object/public/site-media/" + b.path, alt: b.alt || "", updatedAt: iso(0), size: b.size, contentType: b.contentType, hasPrevious: !!prev }; return { ok: true, __status: 200 }; }
       case "media-reset": delete S.media[b.slot]; return { ok: true };
       case "media-restore-previous": { const m = S.media[b.slot]; if (!m || !m.hasPrevious) return E(404, "not_found"); m.hasPrevious = false; m.updatedAt = iso(-3); return { ok: true }; }
+      case "texts": return { ok: true, items: S.texts.map((r) => ({ id: r.id, body: r.body, updatedAt: r.updated_at })) };
+      case "text-save": {
+        let v; try { v = TX.validar(b.id, b.body); } catch (e) { return E(e.status || 400, e.code, e.message); }
+        S.texts = S.texts.filter((r) => r.id !== v.id);
+        if (v.reset) return { ok: true, id: v.id, body: null, original: true };
+        const now = new Date().toISOString(); S.texts.push({ id: v.id, body: v.body, updated_at: now });
+        return { ok: true, id: v.id, body: v.body, updatedAt: now };
+      }
+      case "text-reset": if (!TX.esClave(b.id)) return E(400, "bad_text_id", "Ese texto no existe en el sitio."); S.texts = S.texts.filter((r) => r.id !== b.id); return { ok: true, id: b.id, original: true };
       default: return E(404, "not_found", "Acción no encontrada.");
     }
   }

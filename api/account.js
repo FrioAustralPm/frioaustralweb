@@ -13,6 +13,7 @@
  *   POST /api/account?action=material-url  {id, inline?}                URL firmada (2 min) de un material de mi plan; con inline:true y un tipo que el navegador muestra (PDF, imagen, video, texto) se abre en pestaña en vez de descargarse
  *   GET  /api/account?action=free-resources                             (público) recursos gratis publicados (gratis.html)
  *   GET  /api/account?action=site-media                                 (público) fotos y videos del sitio cambiados desde el panel
+ *   GET  /api/account?action=site-texts                                 (público) textos, horario y contacto del sitio cambiados desde el panel
  */
 const plans = require("./_lib/plans");
 const { getUserFromToken, rest, enc, adminCreateUser, HttpError } = require("./_lib/supa");
@@ -22,6 +23,7 @@ const V = require("./_lib/video");
 const C = require("./_lib/content");
 const ST = require("./_lib/storage");
 const F = require("./_lib/free");
+const TX = require("./_lib/textos");
 const { communityItems } = require("./_lib/community");
 const { readBody, send, bearer, queryOf, handle } = require("./_lib/http");
 
@@ -208,6 +210,17 @@ async function siteMedia(req, res) {
   res.end(JSON.stringify({ ok: true, items }));
 }
 
+/* Textos, horario y datos de contacto cambiados desde el panel (público, sin sesión).
+   Si la base de datos no responde (o la tabla aún no existe), la lista queda vacía y el sitio muestra sus textos de siempre. */
+async function siteTexts(req, res) {
+  let items = {};
+  try { items = TX.publicos(await rest("site_texts?select=id,body&limit=2000")); } catch (e) { items = {}; }
+  res.setHeader("Cache-Control", "public, s-maxage=30, stale-while-revalidate=300");
+  res.statusCode = 200;
+  res.setHeader("Content-Type", "application/json; charset=utf-8");
+  res.end(JSON.stringify({ ok: true, items }));
+}
+
 /* Recursos gratis publicados (público, sin sesión). Si la base de datos no responde, la lista queda vacía. */
 async function freeResources(req, res) {
   let items = [];
@@ -227,6 +240,7 @@ module.exports = handle(async (req, res) => {
   const action = String(queryOf(req).action || "");
   if (action === "signup") return signup(req, res);
   if (action === "site-media") return siteMedia(req, res);
+  if (action === "site-texts") return siteTexts(req, res);
   if (action === "free-resources") return freeResources(req, res);
   const fn = Object.hasOwn(ROUTES, action) ? ROUTES[action] : null;
   if (!fn) throw new HttpError(404, "Acción no encontrada.", "not_found");

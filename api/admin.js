@@ -36,6 +36,11 @@
  *   POST /api/admin?action=media-reset     {slot}               vuelve al archivo original del sitio (borra también la versión anterior guardada)
  *   POST /api/admin?action=media-restore-previous {slot}        vuelve a la última versión subida antes de la actual (aditivo)
  *   media-save conserva la versión anterior inmediata de cada espacio (una sola); /api/admin?action=media devuelve hasPrevious.
+ *
+ *   GET  /api/admin?action=texts                              textos, horario y contacto guardados (lo que no está, es el original del sitio)
+ *   POST /api/admin?action=text-save   {id, body}             guarda un texto (texto plano; *así* = parte resaltada). Igual al original = se borra el cambio.
+ *                                                             id "ajustes.horario": body = {dias:{"0":[],"1":[["09:00","18:00"]],…}} · id "ajustes.contacto": body = {telTaller, waTaller, waCursos, direccion, ciudad}
+ *   POST /api/admin?action=text-reset  {id}                   vuelve al texto original del sitio
  */
 const plans = require("./_lib/plans");
 const { getUserFromToken, rest, enc, HttpError } = require("./_lib/supa");
@@ -46,6 +51,7 @@ const C = require("./_lib/content");
 const ST = require("./_lib/storage");
 const F = require("./_lib/free");
 const FA_SLOTS = require("../assets/fa-slots.js");
+const TX = require("./_lib/textos");
 const { readBody, send, bearer, queryOf, handle } = require("./_lib/http");
 
 const UUID_RE = /^[0-9a-f-]{36}$/i;
@@ -540,11 +546,43 @@ async function mediaRestorePrevious(req, res, admin) {
   send(res, 200, { ok: true, url: ST.publicUrl(ST.BUCKET_MEDIA, prev) });
 }
 
+/* ---------- Textos, horario y contacto del sitio ---------- */
+async function texts(req, res) {
+  const rows = await rest("site_texts?select=id,body,updated_at&limit=2000");
+  const items = (rows || []).filter((r) => TX.esClave(r.id)).map((r) => ({ id: r.id, body: r.body, updatedAt: r.updated_at }));
+  send(res, 200, { ok: true, items });
+}
+
+async function textSave(req, res, admin) {
+  if (req.method !== "POST") throw new HttpError(405, "Método no permitido.", "method");
+  const b = await readBody(req);
+  const v = TX.validar(b.id, b.body);
+  if (v.reset) {
+    await rest(`site_texts?id=eq.${enc(v.id)}`, { method: "DELETE", prefer: "return=minimal" });
+    return send(res, 200, { ok: true, id: v.id, body: null, original: true });
+  }
+  const now = new Date().toISOString();
+  await rest("site_texts?on_conflict=id", {
+    method: "POST", prefer: "return=minimal,resolution=merge-duplicates",
+    body: [{ id: v.id, body: v.body, updated_by: admin.id, updated_at: now }],
+  });
+  send(res, 200, { ok: true, id: v.id, body: v.body, updatedAt: now });
+}
+
+async function textReset(req, res) {
+  if (req.method !== "POST") throw new HttpError(405, "Método no permitido.", "method");
+  const id = String((await readBody(req)).id || "");
+  if (!TX.esClave(id)) throw new HttpError(400, "Ese texto no existe en el sitio.", "bad_text_id");
+  await rest(`site_texts?id=eq.${enc(id)}`, { method: "DELETE", prefer: "return=minimal" });
+  send(res, 200, { ok: true, id, original: true });
+}
+
 const ROUTES = { list, thread, reply, whoami, summary, "mark-read": markReadAction, videos, "video-confirm": videoConfirm, "video-propose": videoPropose, "video-cancel": videoCancel,
   "access-list": accessList, "access-grant": accessGrant, "access-revoke": accessRevoke,
   materials, "material-upload-url": materialUploadUrl, "material-save": materialSave, "material-update": materialUpdate, "material-delete": materialDelete, "material-preview-url": materialPreviewUrl,
   "free-list": freeList, "free-upload-url": freeUploadUrl, "free-save": freeSave, "free-update": freeUpdate, "free-delete": freeDelete,
-  media, "media-upload-url": mediaUploadUrl, "media-save": mediaSave, "media-reset": mediaReset, "media-restore-previous": mediaRestorePrevious };
+  media, "media-upload-url": mediaUploadUrl, "media-save": mediaSave, "media-reset": mediaReset, "media-restore-previous": mediaRestorePrevious,
+  texts, "text-save": textSave, "text-reset": textReset };
 
 module.exports = handle(async (req, res) => {
   const action = String(queryOf(req).action || "");

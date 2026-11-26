@@ -4,7 +4,8 @@ const AxeBuilder = require("@axe-core/playwright").default;
 const { instalar } = require("./lib/mock");
 const M = require("../assets/fa-panel-mapa.js");
 
-const VISTAS = ["#/resumen", "#/mensajes", "#/mensajes/videollamadas", "#/planes", "#/accesos"].concat(M.PAGINAS.map((p) => "#/paginas/" + p.slug));
+const VISTAS = ["#/resumen", "#/mensajes", "#/mensajes/videollamadas", "#/planes", "#/accesos"].concat(M.PAGINAS.map((p) => "#/paginas/" + p.slug))
+  .concat(["#/paginas/horario", "#/paginas/comun", "#/paginas/tienda", "#/paginas/taller/textos", "#/paginas/inicio/textos"]);
 const VPS = [{ n: "celular", width: 390, height: 844 }, { n: "escritorio", width: 1440, height: 900 }];
 
 for (const vp of VPS) {

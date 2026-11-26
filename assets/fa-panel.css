@@ -297,3 +297,31 @@ details.fap-fold>summary{min-height:48px;display:flex;align-items:center;cursor:
 
 /* Logo (640×583, no es cuadrado): sin deformarlo dentro de su caja cuadrada. */
 img[src*="logo-frio-austral"] { object-fit: contain; }
+
+/* ---- Páginas del sitio › Textos, y Horario y contacto (fa-panel-textos.js) ---- */
+.fap-txtpage .fap-tabs.chips a.fap-btn[aria-current=page],.fap-page .fap-tabs.chips a.fap-btn[aria-current=page]{background:#0d2230;border-color:var(--cyan);color:var(--cyan)}
+.fap-txtfind{max-width:560px}
+.fap-txtsec{border:1px solid var(--line);border-radius:var(--r);background:var(--ink);padding:0}
+.fap-txtsec>summary{display:grid;gap:4px;padding:18px 22px;cursor:pointer;list-style:none;min-height:48px}
+.fap-txtsec>summary::-webkit-details-marker{display:none}
+.fap-txtsec>summary .h{font-weight:800;font-size:20px;line-height:1.25;overflow-wrap:anywhere}
+.fap-txtsec>summary::after{content:"Mostrar textos ▾";color:var(--ice);font-weight:700;font-size:14px}
+.fap-txtsec[open]>summary::after{content:"Ocultar ▴"}
+.fap-txts{display:grid;gap:14px;padding:0 16px 18px}
+.fap-txtsub{font-size:16px;margin:10px 4px 0;color:var(--ice);overflow-wrap:anywhere}
+.fap-txt{display:grid;gap:10px;padding:16px}
+.fap-txt.dirty{border-color:rgba(255,209,102,.6)}
+.fap-txt textarea{resize:vertical;min-height:88px;line-height:1.45}
+.fap-txt .st,.fap-hr-dias~.fap-card .st,#ctForm .st{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.fap-txt .btns,.fap-hrpage .btns,#hrBox .btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:4px}
+.fap-txt [data-orig]{overflow-wrap:anywhere}
+.fap-hr-dias{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr))}
+.fap-hr-dia{display:grid;gap:10px;margin:0;min-width:0}
+.fap-hr-dia legend{padding:0 6px}
+.fap-hr-sw{display:inline-flex;align-items:center;gap:10px;min-height:44px;font-weight:700;cursor:pointer}
+.fap-hr-sw input{width:22px;height:22px;accent-color:var(--cyan)}
+.fap-hr-rs{display:grid;gap:10px}
+.fap-hr-r{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end}
+.fap-hr-r label{display:grid;gap:4px;font-size:14px;color:var(--mut);flex:1 1 110px}
+.fap-hr-r input[type=time]{min-height:48px;padding:8px 12px;border-radius:var(--r-field);border:1.5px solid var(--line-2);background:var(--panel-2);color:var(--snow);font:600 16px/1 var(--body);width:100%}
+#hrBox .fap-card p{margin:4px 0}

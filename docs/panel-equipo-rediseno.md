@@ -30,7 +30,7 @@ Archivos de pagos intactos (verificar con `git diff --stat main -- api/hotmart a
 - No se ejecutó Lighthouse (la página necesita sesión y API real; con la API simulada las cifras no serían representativas). Pendiente de medir en la vista previa.
 
 ## Desviaciones
-- **Peso de JS**: criterio 120 KB; el código legible suma ~148 KB (minificado ~117 KB, gzip ~44 KB). La prueba lo limita a 160 KB. Decisión pendiente: agregar paso de minificado o aceptar.
+- **Peso de JS**: criterio 120 KB; el código legible suma ~148 KB (minificado ~117 KB, gzip ~44 KB). La prueba lo limita a 160 KB. Decisión pendiente: agregar paso de minificado o aceptar. Con Tienda el límite subió a 176 KB y con «Textos y horario» (fa-panel-textos.js) a 192 KB: el panel suma ~185 KB legibles. El catálogo de textos (fa-textos.js, ~83 KB) se carga aparte y no cuenta en ese límite.
 - **No implementado**: autor de cada subida y «respondidas hoy» (requieren datos/endpoints nuevos).
 - El enlace de recuperar contraseña apunta a `mi-cuenta.html?recuperar=1` (limitación conocida para cuentas del equipo).
 

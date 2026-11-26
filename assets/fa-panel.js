@@ -68,7 +68,7 @@
         sub = `<div class="fap-sub" role="group" aria-label="Páginas del sitio">${FA_PANEL_MAPA.PAGINAS.map((p) => {
           const n = m ? m.filter((x) => x.custom && FA_PANEL_MAPA.por(x.id) && FA_PANEL_MAPA.por(x.id).pagina === p.slug).length : 0;
           return `<a href="#/paginas/${p.slug}" ${cur.arg === p.slug ? 'aria-current="page"' : ""}>${esc(p.nombre)}${n ? `<span class="fap-n">${n} ${n === 1 ? "cambio" : "cambios"}</span>` : ""}</a>`;
-        }).join("")}</div>`;
+        }).join("")}${window.FA_TEXTOS ? [["horario", "Horario y contacto"], ["comun", "Menú y pie de página"], ["tienda", "Textos de la Tienda"]].map(([s, t]) => `<a href="#/paginas/${s}" ${cur.arg === s ? 'aria-current="page"' : ""}>${esc(t)}</a>`).join("") : ""}</div>`;
       }
       return `<a href="${href(k)}" ${on ? 'aria-current="page"' : ""}>${ico(ic)}<span>${esc(label)}</span>${bd}</a>${sub}`;
     }).join("");
