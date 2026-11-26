@@ -168,7 +168,7 @@ picture{display:block}
   section.hero h1{font-size:clamp(38px,11vw,46px)!important;line-height:.98!important;max-width:12ch!important;margin-top:0!important}
   section.hero .lead{font-size:16px!important;line-height:1.55!important;margin-top:14px!important;max-width:34em}
   section.hero .h-acts{display:grid!important;grid-template-columns:1fr;gap:10px;margin-top:22px!important}
-  section.hero .h-acts .btn{width:100%;flex:none;min-height:52px;justify-content:center;align-items:center;white-space:nowrap;font-size:16px!important;padding:0 20px!important}
+  section.hero .h-acts .btn{width:100%;flex:none;min-height:var(--fa-btn-h,52px);justify-content:center;align-items:center;white-space:nowrap;font-size:var(--fa-btn-fs,16px)!important;padding:0 var(--fa-btn-px,20px)!important}
   section.hero .hero-stats{margin-top:24px!important;padding-top:16px!important;gap:8px}
   section.hero .hero-stats b{font-size:clamp(19px,5.6vw,24px)!important;white-space:nowrap}
   section.hero .hero-stats span{font-size:12.5px!important}
