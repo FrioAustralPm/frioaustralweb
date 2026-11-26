@@ -226,3 +226,24 @@ button.btn-red{color:#fff}
   .ac-grid{gap:14px!important}
   .ac-card h3{font-size:16px!important}
 }
+
+/* ===== Botones uniformes en el celular (≤640px) =====
+   Todos los botones CTA del sitio público con el mismo alto, padding, letra y radio;
+   los de un mismo grupo apilados a ancho completo (la barra fija inferior: lado a lado en partes iguales).
+   Solo visual: no cambia textos, enlaces ni el escritorio (todo queda dentro del media query).
+   Se usa min-height (no height) para que con zoom o letra grande el texto pase a 2 líneas sin cortarse. */
+@media (max-width:640px){
+  :root{--fa-btn-h:50px;--fa-btn-fs:15px;--fa-btn-px:18px}
+  .btn:not(:where(.nav-cta,.fa-sim .btn,.fa-input .btn,.fa-hp .btn,.ac-pn .btn)){
+    min-height:var(--fa-btn-h)!important;padding:6px var(--fa-btn-px)!important;
+    font-size:var(--fa-btn-fs)!important;font-weight:700!important;line-height:1.2!important;
+    border-radius:999px!important;white-space:normal!important;text-wrap:balance;max-width:100%}
+  /* grupos de botones: uno debajo del otro, mismo ancho */
+  :is(.h-acts,.acts,.fa-map-acts,.ac-acts){display:flex!important;flex-direction:column!important;align-items:stretch!important;gap:10px!important}
+  :is(.h-acts,.acts,.fa-map-acts,.ac-acts)>.btn,
+  .more>.btn,.fa-acc-in .btn,.fa-plan>.fa-sub,.fa-card>.btn,.fa-rc-body .btn,.v5-cta .wrap>.btn,#ubicacion .facts~.btn,.drawer .btn,.fa-block .btn{
+    width:100%!important;flex:none!important;align-self:stretch!important;justify-content:center}
+  /* barra fija inferior: dos botones iguales, con menos padding lateral para que quepan sin partirse */
+  .mbar{--fa-btn-px:10px}
+  .mbar .btn{width:100%}
+}
