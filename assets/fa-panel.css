@@ -325,3 +325,32 @@ img[src*="logo-frio-austral"] { object-fit: contain; }
 .fap-hr-r label{display:grid;gap:4px;font-size:14px;color:var(--mut);flex:1 1 110px}
 .fap-hr-r input[type=time]{min-height:48px;padding:8px 12px;border-radius:var(--r-field);border:1.5px solid var(--line-2);background:var(--panel-2);color:var(--snow);font:600 16px/1 var(--body);width:100%}
 #hrBox .fap-card p{margin:4px 0}
+/* ---- Páginas del sitio › Textos: editor visual (la página real con sus textos editables) ---- */
+.fap-ed-links{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.fap-ed-nota{margin:12px 0 0}
+.fap-ed-sel{display:none;margin:0}
+.fap-ed-sel select{width:100%}
+.fap-ed-help{margin:14px 0 10px}
+.fap-ed-tools{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;margin:0 0 12px}
+.fap-ed-modo{display:flex;align-items:center;gap:8px}
+.fap-ed-modo .fap-btn[aria-pressed=true]{background:#0d2230;border-color:var(--cyan);color:var(--cyan)}
+.fap-ed-frame{position:relative;border:1.5px solid var(--line-2);border-radius:var(--r);background:#fff;overflow:hidden}
+.fap-ed-frame iframe{display:block;width:100%;height:min(calc(100vh - 110px),1000px);min-height:460px;border:0;margin:0 auto;background:#05070b}
+.fap-ed-frame[data-modo=cel]{background:var(--ink);padding:14px 0}
+.fap-ed-frame[data-modo=cel] iframe{width:390px;max-width:100%;border-radius:18px;border:1.5px solid var(--line-2)}
+.fap-ed-cargando{position:absolute;inset:0;padding:16px;background:var(--night)}
+.fap-ed-cargando[hidden]{display:none}
+.fap-ed-cargando .fap-skel{height:100%}
+.fap-ed-bar{position:sticky;bottom:0;z-index:20;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 16px;margin-top:12px;padding:12px 16px;border:1.5px solid var(--line-2);border-radius:16px;background:var(--ink);box-shadow:0 -8px 24px rgba(0,0,0,.45)}
+.fap-ed-bar p{margin:0;font-weight:600}
+.fap-ed-btns{display:flex;flex-wrap:wrap;gap:8px}
+@media(max-width:1023px){
+  .fap-ed-tools .fap-ed-modo{display:none}
+  .fap-ed .fap-pgtabs{display:none}
+  .fap-ed .fap-head{margin:0}
+  .fap-ed-sel{display:block;margin-top:8px}
+  .fap-ed-frame iframe{height:calc(100svh - 260px);min-height:420px}
+  .fap-ed-bar{bottom:calc(64px + env(safe-area-inset-bottom));border-radius:14px}
+  .fap-ed-btns{width:100%}
+  .fap-ed-btns .fap-btn{flex:1 1 0}
+}

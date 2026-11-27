@@ -5,7 +5,9 @@
    - teléfono y WhatsApp (enlaces tel: y wa.me y el número escrito) y la dirección (texto y enlaces del mapa).
    Fallback: si no hay cambios, la API falla o tarda más de 2,5 s, queda el HTML original tal cual.
    Seguridad: todo se pinta como TEXTO (textContent / createElement). Nunca se usa innerHTML.
-   Lo que va entre asteriscos (*así*) toma el estilo de la parte resaltada original del mismo texto. */
+   Lo que va entre asteriscos (*así*) toma el estilo de la parte resaltada original del mismo texto.
+   Modo edición (?fa-editar=1, solo dentro del panel del equipo en el mismo sitio): no pide nada; el editor visual
+   (assets/fa-panel-editor.js) pinta lo guardado y lee lo escrito con leer(). */
 (function (root) {
   "use strict";
   var MAX = 2000;
@@ -75,6 +77,33 @@
     return true;
   }
 
+  /* ---- lo contrario de aplicar(): lee lo que dice un elemento en el formato del panel ---- */
+  var SALTO = "\u2028";
+  function textoDe(n) {
+    if (n.nodeType === 3) return n.data.replace(/\u2028/g, " ");
+    if (n.nodeType !== 1) return "";
+    if (n.tagName === "BR") return SALTO;
+    if (esFijo(n)) return "";
+    var s = "";
+    for (var c = n.firstChild; c; c = c.nextSibling) s += textoDe(c);
+    return /^(DIV|P|LI)$/.test(n.tagName) ? SALTO + s : s;   /* bloques que crea el navegador al escribir */
+  }
+  function esResalte(el, n) {
+    var cls = n.getAttribute("class") || "";
+    return plantilla(el).resaltes.some(function (r) { return r.tagName === n.tagName && (r.getAttribute("class") || "") === cls; });
+  }
+  /** Lo que dice hoy el elemento: texto plano, saltos de línea como \n y las partes resaltadas como *así*. */
+  function leer(el) {
+    var s = "";
+    for (var c = el.firstChild; c; c = c.nextSibling) {
+      if (c.nodeType === 1 && c.tagName !== "BR" && !esFijo(c) && esResalte(el, c)) {
+        var v = textoDe(c), m = /^(\s*)([\s\S]*?)(\s*)$/.exec(v);
+        s += m[2] ? m[1] + "*" + m[2].replace(/\*/g, "") + "*" + m[3] : v;
+      } else s += textoDe(c);
+    }
+    return limpiar(s).replace(/[ \t\n\r\f\u00a0]+/g, " ").split(SALTO).map(function (l) { return l.trim(); }).join("\n").replace(/\n{3,}/g, "\n\n").trim();
+  }
+
   function leerJson(s) { try { var o = JSON.parse(s); return o && typeof o === "object" && !Array.isArray(o) ? o : null; } catch (e) { return null; } }
 
   /** Datos de contacto vigentes (los guardados encima de los originales). */
@@ -139,11 +168,17 @@
     return n;
   }
 
-  var api = { MAX: MAX, CONTACTO: CONTACTO, limpiar: limpiar, partes: partes, plantilla: plantilla, aplicar: aplicar, aplicarTodo: aplicarTodo, contacto: contacto, digitos: digitos };
+  var api = { MAX: MAX, CONTACTO: CONTACTO, limpiar: limpiar, partes: partes, plantilla: plantilla, aplicar: aplicar, leer: leer, aplicarTodo: aplicarTodo, contacto: contacto, digitos: digitos };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   root.FA_TEXTOS_APLICAR = api;
 
   if (typeof document === "undefined" || typeof fetch === "undefined") return;
+  /* Editor visual del panel: la página va dentro de equipo.html (mismo sitio). Ahí no se pide la lista pública
+     (podría venir de la caché) porque el editor pinta lo guardado directamente. */
+  var editar = false;
+  try { editar = root.self !== root.top && /(?:^|[?&])fa-editar=1(?:&|$)/.test(root.location.search.slice(1)) && root.parent.location.origin === root.location.origin; } catch (e) { editar = false; }
+  root.FA_EDITAR = editar;
+  if (editar) { root.FA_TEXTOS_READY = Promise.resolve({}); return; }
   var listo = fetch("/api/account?action=site-texts", { headers: { Accept: "application/json" } })
     .then(function (r) { return r.ok ? r.json() : { items: {} }; })
     .then(function (d) { return d && d.items && typeof d.items === "object" ? d.items : {}; })

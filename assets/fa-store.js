@@ -66,7 +66,7 @@ document.addEventListener('DOMContentLoaded',()=>{const el=document.querySelecto
   const H=window.FA_HORARIO,t=h*60+m,open=H?H.estado(H.actual()).abierto:!['Sat','Sun'].includes(d)&&t>=540&&t<1080;el.textContent=open?'Abierto ahora':'Cerrado ahora';el.className='fa-open-st '+(open?'on':'off');el.hidden=false};
  upd();setInterval(upd,60000);if(window.FA_HORARIO)window.FA_HORARIO.alCambiar(upd)});
 /* Count-up de la cifra de seguidores del hero */
-document.addEventListener('DOMContentLoaded',()=>{const b=[...document.querySelectorAll('.hero-stats b')].find(x=>/383,9/.test(x.textContent));if(!b)return;
+document.addEventListener('DOMContentLoaded',()=>{const b=[...document.querySelectorAll('.hero-stats b')].find(x=>/383,9/.test(x.textContent));if(!b||window.FA_EDITAR)return;/* en el editor del panel la cifra no se anima */
  const fin=b.textContent;if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
  const go=()=>{const t0=performance.now(),D=1400;const f=t=>{if(b.hasAttribute('data-fa-cambiado'))return;/* el equipo cambió la cifra desde el panel: no se pisa */const k=Math.min(1,(t-t0)/D),e=1-Math.pow(1-k,3);b.textContent=(383.9*e).toFixed(1).replace('.',',')+' mil';if(k<1)requestAnimationFrame(f);else b.textContent=fin};requestAnimationFrame(f)};
  if('IntersectionObserver' in window){const io=new IntersectionObserver(es=>{if(es[0].isIntersecting){io.disconnect();go()}});io.observe(b)}else go()});

@@ -215,7 +215,8 @@ async function siteMedia(req, res) {
 async function siteTexts(req, res) {
   let items = {};
   try { items = TX.publicos(await rest("site_texts?select=id,body&limit=2000")); } catch (e) { items = {}; }
-  res.setHeader("Cache-Control", "public, s-maxage=30, stale-while-revalidate=300");
+  /* Sin caché (ni en la CDN ni en el navegador): lo que el equipo guarda en el panel se ve apenas se recarga la página. */
+  res.setHeader("Cache-Control", "no-store, max-age=0");
   res.statusCode = 200;
   res.setHeader("Content-Type", "application/json; charset=utf-8");
   res.end(JSON.stringify({ ok: true, items }));

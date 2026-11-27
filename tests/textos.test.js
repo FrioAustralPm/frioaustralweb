@@ -183,7 +183,7 @@ test("guardar un texto: se ve en la lista pública; igual al original o «Volver
   const pub = await call(account, { url: "/api/account?action=site-texts" });
   assert.equal(pub.status, 200);
   assert.deepEqual(pub.body.items, { [t.id]: "Ven sin reserva,\n*atendemos rápido.*" });
-  assert.match(pub.headers["Cache-Control"], /s-maxage=30/);
+  assert.match(pub.headers["Cache-Control"], /no-store/);   /* lo guardado se ve al recargar, sin esperar a la caché */
   r = await save(t.id, t.d);
   assert.equal(r.body.original, true);
   assert.equal(db.site_texts.length, 0, "igual al original = sin fila");
