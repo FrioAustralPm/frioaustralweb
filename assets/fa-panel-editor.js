@@ -100,6 +100,10 @@
       if (r.bottom < 0 || r.top > W.innerHeight) { p.hidden = true; return; }   /* el texto salió de la pantalla */
       p.hidden = false;
       const vw = D.documentElement.clientWidth, h = p.offsetHeight, w = p.offsetWidth;
+      const alto = (y) => Math.max(6, Math.min(y, W.innerHeight - h - 6)) + "px";
+      /* en computador va al costado del texto (si cabe), para no tapar el título ni los textos de arriba o abajo */
+      if (vw >= 900 && r.right + 12 + w <= vw - 8) { p.style.top = alto(r.top); p.style.left = (r.right + 12) + "px"; return; }
+      if (vw >= 900 && r.left - 12 - w >= 8) { p.style.top = alto(r.top); p.style.left = (r.left - 12 - w) + "px"; return; }
       let top = r.top - h - 10; if (top < 6) top = Math.min(r.bottom + 10, W.innerHeight - h - 6);
       p.style.top = Math.max(6, top) + "px";
       p.style.left = Math.max(8, Math.min(r.left, vw - w - 8)) + "px";

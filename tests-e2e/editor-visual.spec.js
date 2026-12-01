@@ -282,3 +282,20 @@ test("celular: se elige la página con una lista simple y avisa si hay cambios s
   await expect(page).toHaveURL(/#\/paginas\/cursos\/textos$/);
   await expect(page.locator("#edInfo")).toHaveText(/se pueden? cambiar en esta página/);
 });
+
+test("computador: la burbuja de ayuda no tapa el título ni el texto que se edita", async ({ page }) => {
+  await instalar(page);
+  await abrir(page, "taller", { width: 1440, height: 900 });
+  await frame(page).locator("body").evaluate(() => window.scrollTo(0, 0));
+  for (const id of [parrafo.id, titulo.id]) {
+    await frame(page).locator(sel(id)).first().click();
+    await expect(frame(page).locator("#fa-ed-pop")).toBeVisible();
+    const choca = await frame(page).locator("body").evaluate((b, ids) => {
+      const p = document.getElementById("fa-ed-pop").getBoundingClientRect();
+      return ids.map((i) => document.querySelector(`[data-fa-t="${i}"]`).getBoundingClientRect())
+        .some((r) => !(p.right <= r.left || p.left >= r.right || p.bottom <= r.top || p.top >= r.bottom));
+    }, [titulo.id, parrafo.id]);
+    expect(choca, id).toBe(false);
+  }
+  await shot(page, "02-computador-editando");
+});
