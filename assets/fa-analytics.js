@@ -7,6 +7,7 @@
   var MEASUREMENT_ID = "G-WH0C08XDXW"; // ID de medición de GA4 de frioaustralspa.cl
 
   if (!/^G-[A-Z0-9]{4,}$/.test(MEASUREMENT_ID)) return;
+  if (window.FA_EDITAR) return; /* página abierta en el editor del panel del equipo: no es una visita real */
 
   window.dataLayer = window.dataLayer || [];
   function gtag() { window.dataLayer.push(arguments); }

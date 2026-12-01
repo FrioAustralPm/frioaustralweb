@@ -39,8 +39,8 @@
     FAP.setTitle("Textos · " + pg.nombre);
     let alive = true, items = null;
     const lista = T.dePagina(slug);
-    main.innerHTML = `<div class="fap-page fap-txtpage"><div class="fap-head"><div>${tabs(slug, "textos")}</div>${pg.href ? `<a class="fap-btn sec sm" href="${esc(pg.href)}" target="_blank" rel="noopener">Ver esta página en el sitio ${ico("ext")}</a>` : ""}</div>
-      <div class="fap-strip info" style="margin:16px 0"><p>Cambia cualquier texto y toca <b>Guardar</b>. El cambio se ve en el sitio en menos de 1 minuto. ${pg.nota ? esc(pg.nota) + " " : ""}Si algo no queda bien, usa <b>Volver al texto original</b>.</p></div>
+    main.innerHTML = `<div class="fap-page fap-txtpage"><div class="fap-head"><div>${tabs(slug, "textos")}</div><div class="fap-ed-links"><a class="fap-btn sec sm" href="#/paginas/${esc(slug)}/textos">Cambiar los textos sobre la página</a>${pg.href ? `<a class="fap-btn sec sm" href="${esc(pg.href)}" target="_blank" rel="noopener">Ver esta página en el sitio ${ico("ext")}</a>` : ""}</div></div>
+      <div class="fap-strip info" style="margin:16px 0"><p>Cambia cualquier texto y toca <b>Guardar</b>. El cambio se ve en el sitio apenas guardas (si tienes la página abierta, recárgala). ${pg.nota ? esc(pg.nota) + " " : ""}Si algo no queda bien, usa <b>Volver al texto original</b>.</p></div>
       <div class="fap-field fap-txtfind"><label for="txQ">Buscar un texto en esta página</label><input id="txQ" type="search" autocomplete="off" placeholder="Por ejemplo: horario, WhatsApp, garantía…"></div>
       <p class="fap-help" id="txN" role="status" aria-live="polite"></p>
       <div class="fap-secs" id="txSecs"><div class="fap-skel" style="height:260px"></div></div></div>`;
@@ -89,7 +89,7 @@
           items = (items || []).filter((x) => x.id !== id);
           if (!r.original) items.push({ id, body: r.body, updatedAt: r.updatedAt });
           FAP.cache.texts = { ok: true, items };
-          FAP.aviso(r.original ? "Listo: quedó el texto original del sitio." : "Listo: el texto ya está guardado. Se verá en el sitio en menos de 1 minuto.", "ok");
+          FAP.aviso(r.original ? "Listo: quedó el texto original del sitio." : "Listo: el texto ya está guardado y ya se ve en el sitio.", "ok");
           repintar(card, id, r.original ? "Quedó el texto original." : "Guardado.");
         } catch (e) { save.classList.remove("spin"); save.disabled = false; if (!e.handled) { msg.textContent = err(e); FAP.aviso(err(e), "bad"); } }
       };
@@ -193,7 +193,7 @@
       $("#hrSave", box).onclick = async () => {
         const nh = vista(); if (!nh) return;
         const b = $("#hrSave", box); b.disabled = true; b.classList.add("spin");
-        try { await FAP.api("text-save", { body: { id: "ajustes.horario", body: nh } }); FAP.aviso("Listo: el horario quedó guardado. Se verá en el sitio en menos de 1 minuto.", "ok"); await recargar(); }
+        try { await FAP.api("text-save", { body: { id: "ajustes.horario", body: nh } }); FAP.aviso("Listo: el horario quedó guardado y ya se ve en el sitio.", "ok"); await recargar(); }
         catch (e) { b.classList.remove("spin"); b.disabled = false; if (!e.handled) FAP.aviso(err(e), "bad"); }
       };
       const r = $("#hrReset", box);
@@ -219,7 +219,7 @@
         const malo = CONT_CAMPOS.find(([k, , , t]) => (t === "tel" ? !/^\+?[0-9][0-9 ]{7,19}$/.test(v[k]) : !v[k]));
         if (malo) { e.hidden = false; e.textContent = malo[3] === "tel" ? `Revisa «${malo[1]}»: escribe el número con código de país, por ejemplo +56 9 1234 5678.` : `Escribe «${malo[1]}».`; f[malo[0]].focus(); return; }
         e.hidden = true; b.disabled = true; b.classList.add("spin");
-        try { await FAP.api("text-save", { body: { id: "ajustes.contacto", body: v } }); FAP.aviso("Listo: los datos de contacto quedaron guardados. Se verán en el sitio en menos de 1 minuto.", "ok"); await recargar(); }
+        try { await FAP.api("text-save", { body: { id: "ajustes.contacto", body: v } }); FAP.aviso("Listo: los datos de contacto quedaron guardados y ya se ven en el sitio.", "ok"); await recargar(); }
         catch (ex) { b.classList.remove("spin"); b.disabled = false; if (!ex.handled) { e.hidden = false; e.textContent = err(ex); } }
       };
       const r = $("#ctReset", box);

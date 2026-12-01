@@ -41,7 +41,7 @@ for (const vp of VPS) {
     await instalar(page);
     await page.goto("/equipo.html#/resumen");
     const revisar = async (nombre) => {
-      const r = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"]).disableRules(["region"]).analyze();
+      const r = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"]).disableRules(["region"]).exclude("#edFrame").analyze();   /* el iframe del editor visual es la página pública (se revisa aparte) */
       const graves = r.violations.filter((x) => ["serious", "critical"].includes(x.impact)).map((x) => `${x.id}: ${x.nodes.slice(0, 3).map((n) => n.target.join(" ")).join(" | ")}`);
       expect(graves, nombre).toEqual([]);
     };

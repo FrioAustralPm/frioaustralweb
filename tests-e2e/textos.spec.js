@@ -32,7 +32,9 @@ test("editar un título del Taller en el panel y verlo en la página pública (c
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/equipo.html#/paginas/taller");
   await page.getByRole("link", { name: "Textos", exact: true }).click();
-  await expect(page).toHaveURL(/#\/paginas\/taller\/textos$/);
+  await expect(page).toHaveURL(/#\/paginas\/taller\/textos$/);   /* editor visual (editor-visual.spec.js) */
+  await page.getByRole("link", { name: "Ver los textos en lista (con buscador)" }).click();
+  await expect(page).toHaveURL(/#\/paginas\/taller\/lista$/);
   const t = T.TEXTOS.find((x) => x.p === "taller" && x.e === "Título principal");
   const c = campo(page, t.id);
   await expect(c.getByLabel("Título principal")).toHaveValue(t.d);
@@ -41,7 +43,7 @@ test("editar un título del Taller en el panel y verlo en la página pública (c
   await c.getByLabel("Título principal").fill("Llega cuando quieras. *Te atendemos al tiro.*");
   await expect(c.getByText("Sin guardar")).toBeVisible();
   await c.getByRole("button", { name: "Guardar" }).click();
-  await expect(page.getByText("Listo: el texto ya está guardado.")).toBeVisible();
+  await expect(page.getByText("Listo: el texto ya está guardado y ya se ve en el sitio.")).toBeVisible();
   await expect(campo(page, t.id).getByText(/^Cambiado el/)).toBeVisible();
   await expect(campo(page, t.id).getByText(`Texto original: «${t.d.replace(/\*/g, "")}»`)).toBeVisible();
   expect(S.texts).toEqual([expect.objectContaining({ id: t.id, body: "Llega cuando quieras. *Te atendemos al tiro.*" })]);
@@ -52,7 +54,7 @@ test("editar un título del Taller en el panel y verlo en la página pública (c
   await expect(h1.locator("span.hot-text")).toHaveText("Te atendemos al tiro.");
 
   /* buscar y volver al original */
-  await page.goto("/equipo.html#/paginas/taller/textos");
+  await page.goto("/equipo.html#/paginas/taller/lista");
   await page.getByLabel("Buscar un texto en esta página").fill("atendemos");
   await expect(page.locator(".fap-txt:visible")).toHaveCount(1);
   await campo(page, t.id).getByRole("button", { name: "Volver al texto original" }).click();
@@ -65,11 +67,11 @@ test("editar un título del Taller en el panel y verlo en la página pública (c
 
 test("el pie de página se cambia una vez y se ve en todas las páginas", async ({ page }) => {
   const S = await instalar(page);
-  await page.goto("/equipo.html#/paginas/comun");
+  await page.goto("/equipo.html#/paginas/comun/lista");
   const id = "comun.pie-span-cursos-disponibles-con-pago";
   await campo(page, id).locator("[data-in]").fill("Cursos con pago seguro y garantía de 7 días.");
   await campo(page, id).getByRole("button", { name: "Guardar" }).click();
-  await expect(page.getByText("Listo: el texto ya está guardado.")).toBeVisible();
+  await expect(page.getByText("Listo: el texto ya está guardado y ya se ve en el sitio.")).toBeVisible();
   expect(S.texts.map((r) => r.id)).toEqual([id]);
   for (const f of ["index.html", "cursos.html", "planes.html"]) {
     await page.goto("/" + f);
@@ -93,7 +95,7 @@ test("horario: abrir el sábado medio día y verlo en Taller e Inicio (y el avis
   await expect(page.getByRole("button", { name: "Guardar horario" })).toBeDisabled();
   await sab.getByLabel("Sábado: cierra a las").fill("13:00");
   await page.getByRole("button", { name: "Guardar horario" }).click();
-  await expect(page.getByText("Listo: el horario quedó guardado.")).toBeVisible();
+  await expect(page.getByText("Listo: el horario quedó guardado y ya se ve en el sitio.")).toBeVisible();
   expect(JSON.parse(S.texts.find((r) => r.id === "ajustes.horario").body).dias["6"]).toEqual([["10:00", "13:00"]]);
 
   await page.goto("/taller.html");
@@ -113,7 +115,7 @@ test("contacto: cambiar el WhatsApp del taller cambia todos sus botones y el nú
   await page.goto("/equipo.html#/paginas/horario");
   await page.getByLabel("WhatsApp del taller").fill("+56 9 1234 5678");
   await page.getByRole("button", { name: "Guardar contacto" }).click();
-  await expect(page.getByText("Listo: los datos de contacto quedaron guardados.")).toBeVisible();
+  await expect(page.getByText("Listo: los datos de contacto quedaron guardados y ya se ven en el sitio.")).toBeVisible();
   expect(JSON.parse(S.texts.find((r) => r.id === "ajustes.contacto").body).waTaller).toBe("+56 9 1234 5678");
   await page.goto("/index.html");
   await page.evaluate(() => window.FA_TEXTOS_READY);
@@ -133,11 +135,11 @@ test("lo que parece código se guarda y se ve como texto (sin ejecutar nada)", a
   const S = await instalar(page);
   let alerta = false; page.on("dialog", (d) => { alerta = true; d.dismiss(); });
   const id = "taller.012";
-  await page.goto("/equipo.html#/paginas/taller/textos");
+  await page.goto("/equipo.html#/paginas/taller/lista");
   const malo = '<img src=x onerror="alert(1)"> <script>alert(2)</script>';
   await campo(page, id).locator("[data-in]").fill(malo);
   await campo(page, id).getByRole("button", { name: "Guardar" }).click();
-  await expect(page.getByText("Listo: el texto ya está guardado.")).toBeVisible();
+  await expect(page.getByText("Listo: el texto ya está guardado y ya se ve en el sitio.")).toBeVisible();
   await page.goto("/taller.html");
   const el = page.locator(`[data-fa-t="${id}"]`);
   await expect(el).toHaveText(malo);
@@ -161,12 +163,12 @@ for (const vp of [{ n: "celular", width: 390, height: 844 }, { n: "zoom 200 %", 
     test.setTimeout(120000);
     await page.setViewportSize({ width: vp.width, height: vp.height });
     await instalar(page);
-    for (const h of ["#/paginas", "#/paginas/inicio/textos", "#/paginas/cursos/textos", "#/paginas/horario", "#/paginas/comun"]) {
+    for (const h of ["#/paginas", "#/paginas/inicio/lista", "#/paginas/cursos/lista", "#/paginas/horario", "#/paginas/comun/lista", "#/paginas/inicio/textos", "#/paginas/comun"]) {
       await page.goto("/equipo.html" + h);
       await page.waitForTimeout(800);
       const d = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, iw: innerWidth }));
       expect(d.sw, `${h} desborda`).toBeLessThanOrEqual(d.iw);
-      const r = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "best-practice"]).disableRules(["region"]).analyze();
+      const r = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "best-practice"]).disableRules(["region"]).exclude("#edFrame").analyze();   /* el iframe del editor visual es la página pública (se revisa aparte) */
       expect(r.violations.filter((x) => ["serious", "critical"].includes(x.impact)).map((x) => x.id + ": " + x.nodes.slice(0, 2).map((n) => n.target.join(" ")).join(" | ")), h).toEqual([]);
     }
   });

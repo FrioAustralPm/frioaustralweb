@@ -10,7 +10,7 @@
   const cambiosDe = (slug) => ((FAP.cache.media && FAP.cache.media.items) || []).filter((x) => x.custom && M.por(x.id) && M.por(x.id).pagina === slug).length;
   function lista(main) {
     const TX = window.FA_TEXTOS;
-    const txt = TX ? `<section class="fap-sec" style="margin-top:32px"><header><span class="fap-kick">Textos y horario</span><h2>Cambiar textos, horario o contacto</h2><p class="fap-help">Títulos, párrafos, botones, planes, cursos, menú y pie de página. Cada texto aparece con lo que dice hoy.</p></header><div class="fap-pages" id="pgT">${[{ slug: "horario", nombre: "Horario y contacto", n: "Días, horas, teléfonos, WhatsApp y dirección" }].concat(TX.PAGINAS.map((p) => ({ slug: p.slug, nombre: p.nombre, n: TX.dePagina(p.slug).length + " textos" + (p.nota ? " · " + p.nota : "") }))).map((p) => `<a class="fap-card fap-pg" href="#/paginas/${p.slug}${p.slug === "horario" || !M.pagina(p.slug) ? "" : "/textos"}"><span class="fap-kick">${p.slug === "horario" ? "Taller" : "Textos"}</span><span class="big">${esc(p.nombre)}</span><span class="fap-help">${esc(p.n)}</span></a>`).join("")}</div></section>` : "";
+    const txt = TX ? `<section class="fap-sec" style="margin-top:32px"><header><span class="fap-kick">Textos y horario</span><h2>Cambiar textos, horario o contacto</h2><p class="fap-help">Ves la página tal como está en el sitio y cambias el texto encima: títulos, párrafos, botones, planes, cursos, menú y pie de página.</p></header><div class="fap-pages" id="pgT">${[{ slug: "horario", nombre: "Horario y contacto", n: "Días, horas, teléfonos, WhatsApp y dirección" }].concat(TX.PAGINAS.map((p) => ({ slug: p.slug, nombre: p.nombre, n: TX.dePagina(p.slug).length + " textos" + (p.nota ? " · " + p.nota : "") }))).map((p) => `<a class="fap-card fap-pg" href="#/paginas/${p.slug}${p.slug === "horario" || !M.pagina(p.slug) ? "" : "/textos"}"><span class="fap-kick">${p.slug === "horario" ? "Taller" : "Textos"}</span><span class="big">${esc(p.nombre)}</span><span class="fap-help">${esc(p.n)}</span></a>`).join("")}</div></section>` : "";
     main.innerHTML = `<div class="fap-view"><p class="fap-help">Elige la página del sitio que quieres cambiar. Verás sus fotos y videos, y dónde se ve cada uno. Los textos, el horario y los datos de contacto están más abajo.</p><div class="fap-pages" id="pgL">${M.PAGINAS.map((p) => `<a class="fap-card fap-pg" href="#/paginas/${p.slug}"><span class="fap-kick">Página</span><span class="big">${esc(p.nombre)}</span><span class="fap-help">${p.ids.length ? p.ids.length + (p.ids.length === 1 ? " foto o video" : " fotos y videos") : "Recursos gratis"}${p.slug === "gratis" ? " y archivos" : ""}</span><span class="fap-chip info" data-c="${p.slug}" hidden></span></a>`).join("")}</div>${txt}</div>`;
     FAP.get("media").then(() => { $$("[data-c]", main).forEach((c) => { const n = cambiosDe(c.dataset.c); if (n) { c.hidden = false; c.textContent = `${n} ${n === 1 ? "cambio" : "cambios"}`; } }); }).catch(() => {});
   }
@@ -213,12 +213,14 @@
     return () => { alive = false; if (map) map.destroy(); };
   }
 
-  /* #/paginas/<pagina> = fotos y videos · #/paginas/<pagina>/textos = textos · #/paginas/horario = horario y contacto.
+  /* #/paginas/<pagina> = fotos y videos · #/paginas/<pagina>/textos = la página tal cual con sus textos editables (editor visual)
+     · #/paginas/<pagina>/lista = los mismos textos en lista, con buscador · #/paginas/horario = horario y contacto.
      El menú y pie de página (comun) y la Tienda solo tienen textos aquí (sus productos se cambian en «Tienda»). */
   async function render(main, cur) {
     if (!cur.arg) { FAP.setTitle("Páginas del sitio"); return lista(main); }
     const sub = String(cur.raw || "").split("/")[2] || "";
-    if (FAP.textos && (sub === "textos" || cur.arg === "horario" || !M.pagina(cur.arg))) return FAP.textos.render(main, cur.arg);
+    if (FAP.textos && cur.arg === "horario") return FAP.textos.render(main, cur.arg);
+    if (FAP.textos && (sub === "textos" || sub === "lista" || !M.pagina(cur.arg))) return sub !== "lista" && FAP.editor ? FAP.editor.render(main, cur.arg) : FAP.textos.render(main, cur.arg);
     return pagina(main, cur.arg);
   }
   FAP.views.paginas = { render };
