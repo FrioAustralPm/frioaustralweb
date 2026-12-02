@@ -23,6 +23,7 @@
     const filtered = () => {
       let it = list.items;
       if (filter === "pendientes") it = it.filter((s) => s.unread > 0 || s.user_id === sel);
+      else if (filter === "escribieron") it = it.filter((s) => s.sent > 0);
       else if (filter === "activos") it = it.filter((s) => s.canAsk);
       else if (filter === "problemas") it = it.filter((s) => PROBLEMA.includes(s.status));
       if (q) it = it.filter((s) => `${s.nombre || ""} ${s.email}`.toLowerCase().includes(q));
@@ -33,7 +34,7 @@
       const ul = $("#mList", body); if (!ul) return;
       const had = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.u : null;
       const it = filtered();
-      ul.innerHTML = it.map((s) => `<li><button type="button" data-u="${esc(s.user_id)}" ${sel === s.user_id ? 'aria-current="true"' : ""}><span class="row"><b>${esc(s.nombre || s.email)}</b>${s.unread ? `<span class="fap-badge" aria-label="${s.unread} sin leer">${s.unread}</span>` : ""}</span><small>${esc(s.planName || "Sin plan")}${s.unread ? " · " + esc(FAP.hace(s.lastUnreadAt)) : ""}</small>${chip(s.status)}</button></li>`).join("") || `<li class="fap-help" style="padding:12px">${filter === "pendientes" && !q ? "Nadie espera respuesta. ¡Todo al día!" : "No hay personas con ese filtro."}</li>`;
+      ul.innerHTML = it.map((s) => `<li><button type="button" data-u="${esc(s.user_id)}" ${sel === s.user_id ? 'aria-current="true"' : ""}><span class="row"><b>${esc(s.nombre || s.email)}</b>${s.unread ? `<span class="fap-badge" aria-label="${s.unread} sin leer">${s.unread}</span>` : ""}</span><small>${esc(s.planName || "Sin plan")}${s.unread ? " · " + esc(FAP.hace(s.lastUnreadAt)) : ""}</small><small class="fap-mut">${s.sent ? `Ha escrito ${s.sent} ${s.sent === 1 ? "vez" : "veces"} · último ${esc(FAP.hace(s.lastSentAt))}` : "Aún no ha escrito"}</small>${chip(s.status)}</button></li>`).join("") || `<li class="fap-help" style="padding:12px">${filter === "pendientes" && !q ? (list.items.some((s) => s.sent) ? "Nadie espera respuesta. ¡Todo al día!" : "Todavía nadie ha escrito.") : filter === "escribieron" && !q ? "Todavía nadie ha escrito." : "No hay personas con ese filtro."}</li>`;
       $$("[data-u]", ul).forEach((b) => (b.onclick = () => open(b.dataset.u)));
       if (had) { const b = $(`[data-u="${had}"]`, ul); if (b) b.focus(); }
       const w = waiting(), h = $("#mWait", body);
@@ -42,7 +43,7 @@
     }
     function paintPreguntas() {
       body.innerHTML = `<div class="fap-msgs two ${thread ? "open" : ""}" id="mTwo"><div class="fap-people"><p class="fap-help" id="mWait" aria-live="polite"></p>
-          <div class="fap-tabs chips" role="group" aria-label="Filtrar personas">${[["pendientes", "Esperando respuesta"], ["activos", "Con plan activo"], ["problemas", "Con problema de pago"], ["todos", "Todos"]].map(([k, l]) => `<button type="button" data-f="${k}" aria-pressed="${filter === k}">${l}</button>`).join("")}</div>
+          <div class="fap-tabs chips" role="group" aria-label="Filtrar personas">${[["pendientes", "Esperando respuesta"], ["escribieron", "Han escrito"], ["activos", "Con plan activo"], ["problemas", "Con problema de pago"], ["todos", "Todos"]].map(([k, l]) => `<button type="button" data-f="${k}" aria-pressed="${filter === k}">${l}</button>`).join("")}</div>
           <div class="fap-field" style="margin:0"><label for="mQ">Buscar por nombre o correo</label><input id="mQ" type="search" autocomplete="off" value="${esc(q)}"></div>
           <ul class="fap-ppl" id="mList"></ul></div>
         <section class="fap-card fap-conv" id="mConv" aria-live="off"></section></div>`;
@@ -60,7 +61,7 @@
         ${!thread.canAsk && s.periodEnd ? `<div class="fap-strip warn"><p>Su plan terminó el ${esc(FAP.fechaDia(s.periodEnd))}. Tus respuestas le siguen llegando a su cuenta.</p></div>` : ""}
         <dl class="meta"><div><dt>Plan</dt><dd>${esc(s.planName || "Sin plan")}</dd></div><div><dt>Acceso hasta</dt><dd>${esc(s.periodEnd ? FAP.fechaDia(s.periodEnd) : "—")}</dd></div><div><dt>Preguntas usadas</dt><dd>${qd.unlimited ? `${qd.used} · ilimitadas` : `${qd.used} de ${qd.limit}`}</dd></div></dl>
         ${un ? `<div class="fap-strip info"><p>${un} ${un === 1 ? "mensaje sin responder" : "mensajes sin responder"}. Se marcan como atendidos cuando respondes.</p><button type="button" class="fap-btn sec sm" id="mRead">Marcar como atendida</button></div>` : ""}
-        <div class="fap-chat" id="mChat" tabindex="0" aria-label="Conversación">${thread.messages.map(bubble).join("") || `<p class="fap-help">Todavía no hay mensajes.</p>`}</div>
+        <div class="fap-chat" id="mChat" tabindex="0" aria-label="Conversación">${thread.messages.map(bubble).join("") || `<p class="fap-help">Esta persona todavía no ha escrito.</p>`}</div>
         <form class="fap-reply" id="mReply" novalidate><div class="fap-field"><label for="mMsg">Tu respuesta</label><textarea id="mMsg" name="body" maxlength="${LIM}" aria-describedby="mHelp mErr2"></textarea><p class="fap-help" id="mHelp">Enviar con Ctrl + Enter. <span id="mCnt"></span></p><p class="fap-err" id="mErr2" role="alert" hidden></p></div>
           <button class="fap-btn" id="mSend">Enviar respuesta</button></form>`;
       $("#mTwo", body).classList.add("open");

@@ -28,6 +28,7 @@ function estado() {
     ],
     events: [{ event: "PURCHASE_APPROVED", email: "ana@correo.cl", plan: "pro", outcome: "applied", detail: null, received_at: iso(-25) }, { event: "PURCHASE_X", email: null, plan: null, outcome: "no_email", detail: null, received_at: iso(-10) }],
     hottokConfigured: true,
+    review: [{ transaction: "HP2404X", email: "compra@correo.cl", productId: "9011173", offerCode: "073qzzgo", productName: "Suscripción Frío Austral", price: { value: 10000, currency: "CLP" }, outcome: "unmapped", events: ["PURCHASE_APPROVED"], lastEvent: "PURCHASE_APPROVED", firstAt: iso(-2), lastAt: iso(-2), hasAccount: false, mapped: false }],
     materials: [
       { id: uid(31), title: "Ebook de gases refrigerantes", description: "Guía completa", category: "ebook", fileName: "gases.pdf", contentType: "application/pdf", size: 2400000, createdAt: iso(-12), plans: ["premium"], published: true },
       { id: uid(32), title: "Plantilla de diagnóstico", description: "", category: "recurso", fileName: "plantilla.xlsx", contentType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", size: 90000, createdAt: iso(-6), plans: ["basico", "pro", "premium"], published: false },
@@ -105,13 +106,13 @@ async function instalar(page, opts) {
         const byPlan = { basico: 0, pro: 0, premium: 0 }; S.subs.forEach((s) => (byPlan[s.plan]++));
         const mat = Object.fromEntries(["basico", "pro", "premium"].map((k) => { const o = S.materials.filter((m) => m.plans.includes(k)); return [k, { total: o.length, hidden: o.filter((m) => !m.published).length }]; }));
         const asked = S.videos.filter((v) => v.status === "solicitada");
-        return { ok: true, messages: { people: new Set(unread.map((m) => m.u)).size || unread.length, messages: unread.length }, videos: { pending: asked.length, nextAt: asked[0] ? asked[0].scheduledAt : null },
-          subscribers: { byPlan, problems: 0, total: S.subs.length, mrr: 5000 + 10000 + 20000 }, expiring: S.access.filter((x) => x.active && new Date(x.periodEnd) - Date.now() < 7 * 864e5).length, material: mat,
+        return { ok: true, messages: { people: new Set(unread.map((m) => m.u)).size || unread.length, messages: unread.length, total: 4, writers: 2, lastAt: iso(-0.2) }, videos: { pending: asked.length, nextAt: asked[0] ? asked[0].scheduledAt : null },
+          subscribers: { byPlan, problems: 0, total: S.subs.length, mrr: 5000 + 10000 + 20000, active: S.subs.length, accounts: S.subs.length, withoutPlan: 0, withoutAccount: 1 }, pagos: { available: true, received: 3, lastAt: iso(-2), review: S.review.length }, expiring: S.access.filter((x) => x.active && new Date(x.periodEnd) - Date.now() < 7 * 864e5).length, material: mat,
           free: { published: S.free.filter((x) => x.published).length, hidden: S.free.filter((x) => !x.published).length }, media: { changed: Object.keys(S.media).length, total: FA.SLOTS.length },
           recent: [{ type: "material", title: "Ebook de gases refrigerantes", at: iso(-12) }, { type: "foto", slot: "taller-equipo", at: iso(-1) }], limits: { subscribers: false, unread: false, access: false, videos: false } };
       }
       case "list": {
-        const items = S.subs.map((s) => { const un = (S.msgs[s.user_id] || []).filter((m) => m.sender === "cliente" && !m.read); return { ...s, planName: ({ basico: "Plan Aprendiz", pro: "Plan Técnico", premium: "Plan Premium" })[s.plan], unread: un.length, lastUnreadAt: un.length ? un[0].created_at : null, canAsk: true }; });
+        const items = S.subs.map((s) => { const un = (S.msgs[s.user_id] || []).filter((m) => m.sender === "cliente" && !m.read); return { ...s, planName: ({ basico: "Plan Aprendiz", pro: "Plan Técnico", premium: "Plan Premium" })[s.plan], unread: un.length, lastUnreadAt: un.length ? un[0].created_at : null, sent: (S.msgs[s.user_id] || []).filter((m) => m.sender === "cliente").length, lastSentAt: ((S.msgs[s.user_id] || []).filter((m) => m.sender === "cliente")[0] || {}).created_at || null, canAsk: true }; });
         return { ok: true, items, stats: { total: items.length, active: items.length, unread: items.reduce((a2, x) => a2 + x.unread, 0), mrr: 35000 } };
       }
       case "thread": {
@@ -127,7 +128,8 @@ async function instalar(page, opts) {
       case "video-confirm": { const v = S.videos.find((x) => x.id === b.id); v.status = "confirmada"; v.room = "fa-r"; v.url = "https://meet.example/fa-r"; return { ok: true, item: v }; }
       case "video-propose": { const v = S.videos.find((x) => x.id === b.id); v.status = "propuesta"; v.proposedBy = "equipo"; v.scheduledAt = b.when; v.note = b.note || null; return { ok: true, item: v }; }
       case "video-cancel": { const v = S.videos.find((x) => x.id === b.id); v.status = "cancelada"; return { ok: true, item: v }; }
-      case "access-list": return { ok: true, items: S.access, events: S.events, hottokConfigured: S.hottokConfigured };
+      case "access-list": return { ok: true, items: S.access, events: S.events, review: S.review, mapping: {}, hottokConfigured: S.hottokConfigured };
+      case "plan-map": { if (!/^[A-Za-z0-9_-]{1,80}$/.test(b.code || "")) return E(400, "bad_code", "Código no válido."); S.review = S.review.filter((r) => (r.offerCode || r.productId) !== b.code); S.access.unshift({ id: uid(90 + S.access.length), email: "compra@correo.cl", plan: b.plan, planName: b.plan, status: "activa", periodEnd: iso(28), source: "hotmart", lastEvent: "PURCHASE_APPROVED", lastEventAt: iso(-2), buyerName: null, hasAccount: false, active: true }); return { ok: true, code: b.code, plan: b.plan, changed: 1 }; }
       case "access-grant": { if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(b.email)) return E(400, "bad_email"); S.access.unshift({ id: uid(60 + S.access.length), email: b.email, plan: b.plan, planName: b.plan, status: "activa", periodEnd: b.until + "T23:59:59-03:00", source: "manual", lastEvent: "MANUAL_GRANT", lastEventAt: iso(0), buyerName: null, hasAccount: false, active: true }); return { ok: true, id: "x" }; }
       case "access-revoke": { const x = S.access.find((y) => y.id === b.id); x.status = "cancelada"; x.active = false; return { ok: true }; }
       case "materials": return { ok: true, items: S.materials, plans: ["basico", "pro", "premium"], categories: ["ebook", "biblioteca", "guia", "video", "recurso"] };

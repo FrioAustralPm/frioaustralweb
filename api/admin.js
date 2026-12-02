@@ -15,6 +15,7 @@
  *   GET  /api/admin?action=access-list                           accesos por correo + últimos eventos de Hotmart
  *   POST /api/admin?action=access-grant   {email, plan, until}   respaldo: dar acceso a mano a un correo
  *   POST /api/admin?action=access-revoke  {id}                   respaldo: quitar un acceso
+ *   POST /api/admin?action=plan-map    {code, plan}           dice qué plan es un producto u oferta de Hotmart y vuelve a procesar sus avisos «sin plan»
  * Material por plan (bucket privado plan-material):
  *   GET  /api/admin?action=materials
  *   POST /api/admin?action=material-upload-url {fileName, contentType, size}  -> {path, token} para subir directo a Storage
@@ -48,6 +49,8 @@ const S = require("./_lib/subs");
 const ACC = require("./_lib/access");
 const V = require("./_lib/video");
 const C = require("./_lib/content");
+const K = require("./_lib/kpi");
+const HX = require("./_lib/hotmart-apply");
 const ST = require("./_lib/storage");
 const F = require("./_lib/free");
 const FA_SLOTS = require("../assets/fa-slots.js");
@@ -57,26 +60,31 @@ const { readBody, send, bearer, queryOf, handle } = require("./_lib/http");
 const UUID_RE = /^[0-9a-f-]{36}$/i;
 
 async function list(req, res) {
-  const [subs, unread] = await Promise.all([
+  const [subs, sent] = await Promise.all([
     rest("subscribers?select=user_id,email,nombre,plan,status,period_start,period_end,cancel_at_period_end,created_at&order=created_at.desc&limit=1000"),
-    rest("messages?select=user_id,created_at&sender=eq.cliente&read_by_team=eq.false&limit=5000"),
+    rest("messages?select=user_id,created_at,read_by_team&sender=eq.cliente&order=created_at.desc&limit=5000"),
   ]);
+  /* Por persona: cuántos mensajes ha enviado, cuándo fue el último y cuántos están sin responder. */
   const byUser = {};
-  for (const m of unread || []) {
-    const u = (byUser[m.user_id] = byUser[m.user_id] || { n: 0, last: null });
-    u.n++;
-    if (!u.last || m.created_at > u.last) u.last = m.created_at;
+  for (const m of sent || []) {
+    const u = (byUser[m.user_id] = byUser[m.user_id] || { n: 0, sent: 0, last: null, lastSent: null });
+    u.sent++;
+    if (!u.lastSent || m.created_at > u.lastSent) u.lastSent = m.created_at;
+    if (m.read_by_team === false) { u.n++; if (!u.last || m.created_at > u.last) u.last = m.created_at; }
   }
   const items = (subs || []).map((s) => ({
     ...s,
     planName: s.plan ? (plans.getPlan(s.plan) || {}).name : null,
     unread: (byUser[s.user_id] || {}).n || 0,
     lastUnreadAt: (byUser[s.user_id] || {}).last || null,
+    sent: (byUser[s.user_id] || {}).sent || 0,
+    lastSentAt: (byUser[s.user_id] || {}).lastSent || null,
     canAsk: S.canAsk(s),
   }));
   const active = items.filter((s) => s.canAsk);
   const mrr = active.reduce((acc, s) => acc + ((plans.getPlan(s.plan) || {}).amount || 0), 0);
-  send(res, 200, { ok: true, items, stats: { total: items.length, active: active.length, unread: Object.values(byUser).reduce((a, b) => a + b.n, 0), mrr } });
+  const ms = K.messageStats(sent);
+  send(res, 200, { ok: true, items, stats: { total: items.length, active: active.length, unread: ms.messages, writers: ms.writers, mrr } });
 }
 
 function userParam(v) {
@@ -133,23 +141,26 @@ async function whoami(req, res, admin) {
 
 /* Resumen del panel en una sola llamada (antes eran 6). Solo cuenta lo que ya existe en la base; no inventa nada. */
 async function summary(req, res) {
-  const [subs, unread, calls, acc, mats, free, media] = await Promise.all([
-    rest("subscribers?select=user_id,plan,status,period_end&limit=1000"),
-    rest("messages?select=user_id&sender=eq.cliente&read_by_team=eq.false&limit=5000"),
+  const [subs, sent, calls, acc, mats, free, media, hev] = await Promise.all([
+    rest("subscribers?select=user_id,email,plan,status,period_end&limit=1000"),
+    rest("messages?select=user_id,created_at,read_by_team&sender=eq.cliente&order=created_at.desc&limit=5000"),
     rest("videocalls?select=status,scheduled_at&status=neq.cancelada&order=scheduled_at.asc&limit=200"),
-    rest("plan_access?select=status,period_end&limit=500"),
+    rest("plan_access?select=email,plan,status,period_end&limit=500"),
     rest("plan_materials?select=title,plans,published,created_at&order=created_at.desc&limit=500"),
     rest("free_resources?select=title,published,created_at&order=created_at.desc&limit=500"),
     rest("site_media?select=slot,updated_at&order=updated_at.desc&limit=200"),
+    /* Avisos de Hotmart: si la lectura falla, el resto del resumen igual se muestra. */
+    rest("hotmart_events?select=event,email,outcome,product_id,transaction,received_at&order=received_at.desc&limit=500").catch(() => null),
   ]);
   const now = Date.now();
-  const byPlan = Object.fromEntries(C.PLAN_KEYS.map((k) => [k, 0]));
-  let mrr = 0, problems = 0;
-  for (const s of subs || []) {
-    if (S.canAsk(s)) { byPlan[s.plan] = (byPlan[s.plan] || 0) + 1; mrr += (plans.getPlan(s.plan) || {}).amount || 0; }
-    if (["morosa", "pago_pendiente", "pendiente_tarjeta"].includes(s.status)) problems++;
-  }
-  const people = new Set((unread || []).map((m) => m.user_id));
+  const sb = K.subscriberStats(subs, acc);
+  const ms = K.messageStats(sent);
+  const registered = new Set((subs || []).map((x) => String(x.email || "").toLowerCase()));
+  const hotmart = hev === null ? { available: false } : {
+    available: true, received: hev.filter((e) => String(e.product_id) !== "0").length,
+    lastAt: (hev.find((e) => String(e.product_id) !== "0") || {}).received_at || null,
+    review: K.reviewPurchases(hev, registered).length,
+  };
   const asked = (calls || []).filter((v) => v.status === "solicitada");
   const next = asked.find((v) => new Date(v.scheduled_at).getTime() >= now);
   const expiring = (acc || []).filter((r) => (r.status === "activa" || r.status === "cancelada_fin_periodo") && r.period_end
@@ -164,15 +175,16 @@ async function summary(req, res) {
     ...(media || []).map((m) => ({ type: "foto", slot: m.slot, at: m.updated_at })),
   ].filter((x) => x.at).sort((a, b) => String(b.at).localeCompare(String(a.at))).slice(0, 5);
   send(res, 200, { ok: true,
-    messages: { people: people.size, messages: (unread || []).length },
+    messages: { people: ms.people, messages: ms.messages, total: ms.total, writers: ms.writers, lastAt: ms.lastAt },
     videos: { pending: asked.length, nextAt: next ? next.scheduled_at : null },
-    subscribers: { byPlan, problems, total: (subs || []).length, mrr },
+    subscribers: sb,
+    pagos: hotmart,
     expiring,
     material,
     free: { published: (free || []).filter((r) => r.published).length, hidden: (free || []).filter((r) => !r.published).length },
     media: { changed: (media || []).length, total: FA_SLOTS.SLOTS.length },
     recent,
-    limits: { subscribers: (subs || []).length >= 1000, unread: (unread || []).length >= 5000, access: (acc || []).length >= 500, videos: (calls || []).length >= 200 } });
+    limits: { subscribers: (subs || []).length >= 1000, unread: (sent || []).length >= 5000, access: (acc || []).length >= 500, videos: (calls || []).length >= 200 } });
 }
 
 async function getCall(id) {
@@ -235,19 +247,37 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 /* Lista de accesos (llenada por el webhook de Hotmart) y últimos eventos recibidos. */
 async function accessList(req, res) {
-  const [rows, events, subs] = await Promise.all([
+  const BASE = "event,email,plan,product_id,offer_code,outcome,detail,received_at,transaction";
+  const [rows, events, subs, map] = await Promise.all([
     rest("plan_access?select=*&order=updated_at.desc&limit=500"),
-    rest("hotmart_events?select=event,email,plan,product_id,offer_code,outcome,detail,received_at&order=received_at.desc&limit=30"),
+    /* Con el detalle de la compra (nombre del producto y precio) si la migración 20261202120000 ya está aplicada; si no, lo básico. */
+    rest(`hotmart_events?select=${BASE},product_name,price_value,price_currency&order=received_at.desc&limit=200`)
+      .catch(() => rest(`hotmart_events?select=${BASE}&order=received_at.desc&limit=200`)),
     rest("subscribers?select=email&limit=2000"),
+    HX.dbMap(),
   ]);
   const registered = new Set((subs || []).map((x) => String(x.email || "").toLowerCase()));
   const items = (rows || []).map((r) => ({
     id: r.id, email: r.email, plan: r.plan, planName: (plans.getPlan(r.plan) || {}).name || r.plan, status: r.status,
     periodEnd: r.period_end, source: r.source, lastEvent: r.last_event, lastEventAt: r.last_event_at, buyerName: r.buyer_name,
     hasAccount: registered.has(r.email),
-    active: (r.status === "activa" || r.status === "cancelada_fin_periodo") && !!r.period_end && new Date(r.period_end).getTime() + 86400000 >= Date.now(),
+    active: K.accessActive(r),
   }));
-  send(res, 200, { ok: true, items, events: events || [], hottokConfigured: !!(process.env.HOTMART_HOTTOK || "").trim() });
+  const review = K.reviewPurchases(events, registered).map((g) => ({ ...g, mapped: !!(map[g.offerCode] || map[g.productId]) }));
+  send(res, 200, { ok: true, items, events: (events || []).slice(0, 30), review, mapping: map, hottokConfigured: !!(process.env.HOTMART_HOTTOK || "").trim() });
+}
+
+/* El equipo dice qué plan es un producto u oferta de Hotmart que no coincidía con ninguno; los avisos guardados se vuelven a procesar. */
+async function hotmartMap(req, res, admin) {
+  if (req.method !== "POST") throw new HttpError(405, "Método no permitido.", "method");
+  const b = await readBody(req);
+  const code = String(b.code || "").trim();
+  const plan = String(b.plan || "");
+  if (!/^[A-Za-z0-9_-]{1,80}$/.test(code)) throw new HttpError(400, "El código del producto u oferta no es válido.", "bad_code");
+  if (!C.PLAN_KEYS.includes(plan)) throw new HttpError(400, "Plan no válido.", "bad_plan");
+  await rest("hotmart_plan_map?on_conflict=code", { method: "POST", prefer: "return=minimal,resolution=merge-duplicates", body: [{ code, plan, created_by: admin.id }] });
+  const changed = await HX.replayUnmapped(code, await HX.dbMap());
+  send(res, 200, { ok: true, code, plan, changed });
 }
 
 /* Respaldo: dar acceso a mano a un correo (no es el flujo principal). */
@@ -578,7 +608,7 @@ async function textReset(req, res) {
 }
 
 const ROUTES = { list, thread, reply, whoami, summary, "mark-read": markReadAction, videos, "video-confirm": videoConfirm, "video-propose": videoPropose, "video-cancel": videoCancel,
-  "access-list": accessList, "access-grant": accessGrant, "access-revoke": accessRevoke,
+  "access-list": accessList, "access-grant": accessGrant, "access-revoke": accessRevoke, "plan-map": hotmartMap,
   materials, "material-upload-url": materialUploadUrl, "material-save": materialSave, "material-update": materialUpdate, "material-delete": materialDelete, "material-preview-url": materialPreviewUrl,
   "free-list": freeList, "free-upload-url": freeUploadUrl, "free-save": freeSave, "free-update": freeUpdate, "free-delete": freeDelete,
   media, "media-upload-url": mediaUploadUrl, "media-save": mediaSave, "media-reset": mediaReset, "media-restore-previous": mediaRestorePrevious,

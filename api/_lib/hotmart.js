@@ -40,7 +40,7 @@ function checkoutCode(url) {
  * (D108538114T) y el número que lleva dentro (108538114, que es el data.product.id del producto).
  * Se puede ampliar o corregir sin tocar código con HOTMART_PLAN_MAP, un JSON {"<product.id | product.ucode | offer.code>": "basico|pro|premium"}.
  */
-function planMap(env = process.env) {
+function planMap(env = process.env, extra = null) {
   const map = {};
   for (const [key, plan] of Object.entries(FA_CONFIG.PLANS)) {
     const code = checkoutCode(plan.hotmartCheckoutUrl);
@@ -56,6 +56,8 @@ function planMap(env = process.env) {
       }
     } catch (e) { console.error("[hotmart] HOTMART_PLAN_MAP no es un JSON válido"); }
   }
+  /* Mapeo que el equipo asignó desde el panel (tabla hotmart_plan_map): manda sobre lo derivado de los links. */
+  if (extra) for (const [k, v] of Object.entries(extra)) if (FA_CONFIG.PLANS[v]) map[String(k)] = v;
   return map;
 }
 
@@ -76,8 +78,15 @@ function classify(event) {
   return "ignore";
 }
 
+/** Precio de la compra: {value, currency} o null. */
+function priceOf(purchase) {
+  const p = (purchase && (purchase.price || purchase.full_price)) || {};
+  const value = Number(p.value);
+  return Number.isFinite(value) ? { value, currency: str(p.currency_value || p.currency_code) } : null;
+}
+
 /** Convierte el payload de Hotmart en un objeto plano. No lanza: lo que falta queda en null. */
-function interpret(payload, env = process.env) {
+function interpret(payload, env = process.env, extraMap = null) {
   const p = payload && typeof payload === "object" ? payload : {};
   const d = p.data && typeof p.data === "object" ? p.data : {};
   const product = d.product || {};
@@ -86,7 +95,7 @@ function interpret(payload, env = process.env) {
   const buyer = d.buyer || {};
   const subscriber = d.subscriber || (d.subscription && d.subscription.user) || {};
   const emailRaw = String(buyer.email || subscriber.email || "").trim().toLowerCase();
-  const map = planMap(env);
+  const map = planMap(env, extraMap);
   const candidates = [str(product.id), str(product.ucode), str(offer.code)].filter(Boolean);
   const hit = candidates.find((c) => map[c]);
   const event = String(p.event || "");
@@ -108,6 +117,8 @@ function interpret(payload, env = process.env) {
     offerCode: str(offer.code),
     transaction: str(purchase.transaction),
     subscriberCode: str(subscriber.code || (d.subscription && d.subscription.subscriber && d.subscription.subscriber.code)),
+    productName: str(product.name) ? String(product.name).slice(0, 160) : null,
+    price: priceOf(purchase),
   };
 }
 
