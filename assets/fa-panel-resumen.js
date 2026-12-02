@@ -7,19 +7,21 @@
   const num = (n) => Number(n).toLocaleString("es-CL");
   const TIPO = { foto: "Foto o video cambiado", material: "Material de un plan", gratis: "Recurso gratis" };
 
-  function skeleton() { return `<div class="fap-kpis" aria-hidden="true">${"<div class='fap-skel' style='min-height:196px'></div>".repeat(6)}</div>`; }
+  function skeleton() { return `<div class="fap-kpis" aria-hidden="true">${"<div class='fap-skel' style='min-height:196px'></div>".repeat(9)}</div>`; }
   const kpi = (kick, inner, btn) => `<section class="fap-card fap-kpi"><span class="fap-kick">${esc(kick)}</span>${inner}${btn || ""}</section>`;
   const link = (h, t) => `<a class="fap-btn sec sm" href="${h}">${esc(t)}</a>`;
   const tri = (obj, sub) => `<div class="tri">${PK.map((k) => `<div><div class="big">${num(obj[k])}</div><small>${esc(pn(k))}${sub ? "<br>" + esc(sub(k)) : ""}</small></div>`).join("")}</div>`;
 
   function cards(s) {
-    const nm = s.messages, v = s.videos, sb = s.subscribers;
+    const nm = s.messages, v = s.videos, sb = s.subscribers, hm = s.pagos || { available: false };
+    const writers = nm.writers || 0, activos = typeof sb.active === "number" ? sb.active : PK.reduce((a, k) => a + (sb.byPlan[k] || 0), 0);
     const mat = Object.fromEntries(PK.map((k) => [k, s.material[k].total]));
     const prox = v.nextAt ? `Próxima: ${FAP.fechaLarga(v.nextAt)}` : "";
     return [
-      kpi("Personas esperando respuesta", `<div class="big">${num(nm.people)}</div><p class="fap-help">${nm.people ? `${num(nm.messages)} ${nm.messages === 1 ? "mensaje" : "mensajes"} sin responder` : "Nadie espera respuesta. ¡Todo al día!"}</p>`, link("#/mensajes", "Responder mensajes")),
+      kpi("Personas esperando respuesta", `<div class="big">${num(nm.people)}</div><p class="fap-help">${nm.people ? `${num(nm.messages)} ${nm.messages === 1 ? "mensaje" : "mensajes"} sin responder` : writers ? "Nadie espera respuesta. ¡Todo al día!" : "Todavía nadie ha escrito."}</p>${writers ? `<p class="fap-help">${num(writers)} ${writers === 1 ? "persona ha escrito" : "personas han escrito"} en total${nm.lastAt ? " · último mensaje " + esc(FAP.hace ? FAP.hace(nm.lastAt) : FAP.fechaCorta(nm.lastAt)) : ""}.</p>` : ""}`, link("#/mensajes", "Responder mensajes")),
       kpi("Videollamadas por confirmar", `<div class="big">${num(v.pending)}</div><p class="fap-help">${v.pending ? esc(prox) : "No hay solicitudes nuevas."}</p>`, link("#/mensajes/videollamadas", "Ver videollamadas")),
-      kpi("Suscriptores activos, por plan", tri(sb.byPlan), link("#/mensajes", "Ver personas")),
+      kpi("Suscriptores activos, por plan", `<div class="big">${num(activos)}</div>${tri(sb.byPlan)}<p class="fap-help">${num(sb.accounts || 0)} ${sb.accounts === 1 ? "cuenta creada" : "cuentas creadas"}${sb.withoutPlan ? ` · ${num(sb.withoutPlan)} sin plan` : ""}${sb.withoutAccount ? ` · ${num(sb.withoutAccount)} ${sb.withoutAccount === 1 ? "pagó y aún no crea su cuenta" : "pagaron y aún no crean su cuenta"}` : ""}</p>`, link("#/accesos", "Ver accesos")),
+      hm.available === false ? "" : kpi("Compras en línea", `<div class="big">${num(hm.received)}</div><p class="fap-help">${hm.received ? `${hm.received === 1 ? "aviso recibido" : "avisos recibidos"}${hm.lastAt ? " · último " + esc(FAP.hace ? FAP.hace(hm.lastAt) : FAP.fechaCorta(hm.lastAt)) : ""}` : "Todavía no llega ninguna compra."}</p>${hm.review ? `<p class="fap-help"><b>${num(hm.review)} ${hm.review === 1 ? "compra espera" : "compras esperan"} que le asignes un plan.</b></p>` : ""}`, link("#/accesos", hm.review ? "Asignar plan" : "Ver accesos")),
       kpi("Con problema de pago", `<div class="big">${num(sb.problems)}</div><p class="fap-help">${sb.problems ? "Personas con un cobro pendiente o fallido." : "Nadie tiene problemas de pago."}</p>`, link("#/mensajes", "Ver personas")),
       kpi("Accesos que vencen en 7 días", `<div class="big">${num(s.expiring)}</div><p class="fap-help">${s.expiring ? "Conviene avisarles antes de que termine." : "No vence ninguno esta semana."}</p>`, link("#/accesos", "Ver accesos")),
       kpi("Material por plan", tri(mat, (k) => `${s.material[k].hidden} ${s.material[k].hidden === 1 ? "oculto" : "ocultos"}`), link("#/planes", "Ver material")),

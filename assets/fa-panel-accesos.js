@@ -5,7 +5,7 @@
   const full = (k) => (PLANS[k] || {}).name || k, DAY = 86400000;
   const clp = (n) => (FAP.A.clp ? FAP.A.clp(n) : "$" + Number(n).toLocaleString("es-CL"));
   const EV = { PURCHASE_APPROVED: "Pago confirmado", PURCHASE_COMPLETE: "Compra completada", PURCHASE_CANCELED: "Compra cancelada", PURCHASE_REFUNDED: "Reembolso", PURCHASE_CHARGEBACK: "Reclamo del pago al banco", SUBSCRIPTION_CANCELLATION: "Suscripción cancelada" };
-  const OUT = { applied: "Listo: el plan se actualizó", ignored: "No cambió nada", unmapped: "No coincide con ningún plan: avisa al administrador", stale: "Aviso antiguo: se ignoró", no_email: "Sin correo: no se pudo asignar" };
+  const OUT = { applied: "Listo: el plan se actualizó", ignored: "No cambió nada", unmapped: "No coincide con ningún plan: asígnale uno en «Compras por asignar»", stale: "Aviso antiguo: se ignoró", no_email: "Sin correo: no se pudo asignar" };
   const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
   const dia = (iso) => FAP.fechaDia(iso);
   let filtro = "activos", q = "", hl = null;
@@ -19,6 +19,20 @@
   const porVencer = (a) => a.active && a.periodEnd && new Date(a.periodEnd).getTime() - Date.now() <= 7 * DAY;
   const FILT = { activos: (a) => a.active, vencer: porVencer, vencidos: (a) => !a.active, todos: () => true };
 
+  /* Compras en línea que no coinciden con ningún plan: el equipo elige el plan y el sitio las activa. */
+  function porAsignar(r) {
+    const code = r.offerCode || r.productId, quien = r.email ? esc(r.email) : "Sin correo";
+    const precio = r.price && r.price.value ? ` · ${esc(clp(r.price.value))}${r.price.currency && r.price.currency !== "CLP" ? " " + esc(r.price.currency) : ""}` : "";
+    const ev = (r.events || []).map((x) => EV[x] || "Aviso").filter((x, i, a) => a.indexOf(x) === i).join(", ");
+    const accion = r.outcome === "no_email" || !r.email
+      ? `<p class="fap-help">El aviso no trae el correo de quien compró. Cuando lo sepas, usa «Dar acceso a una persona».</p>`
+      : r.mapped ? `<p class="fap-help">Ya tiene un plan asignado; si la compra sigue aquí, vuelve a asignarlo.</p>` : "";
+    const form = r.email && code ? `<fieldset class="fap-field" style="border:0;padding:0;margin:10px 0 0"><legend>¿Qué plan compró?</legend><div class="fap-tabs chips" role="group" aria-label="Plan de esta compra">${KEYS.map((k) => `<button type="button" data-pm="${esc(code)}" data-plan="${k}">${esc(full(k))}</button>`).join("")}</div></fieldset>` : "";
+    return `<article class="fap-card fap-item"><div class="top"><b>${r.productName ? esc(r.productName) : "Compra en línea"}</b><span class="fap-chip warn">Sin plan asignado</span></div>
+      <p class="fap-help">${quien}${precio} · ${esc(ev || "Aviso")} · ${esc(FAP.fechaHora ? FAP.fechaHora(r.lastAt) : dia(r.lastAt))}</p>
+      <p class="fap-help">${r.hasAccount ? "Ya tiene cuenta en el sitio." : "Aún no crea su cuenta."} Código del producto: <b>${esc(code || "—")}</b></p>${accion}${form}</article>`;
+  }
+
   async function render(main) {
     FAP.setTitle("Accesos");
     let alive = true, data = null;
@@ -28,6 +42,7 @@
     function paint() {
       const items = data.items, lista = items.filter(FILT[filtro]).filter((a) => !q || (a.email + " " + (a.buyerName || "")).toLowerCase().includes(q.toLowerCase()));
       body.innerHTML = `${data.hottokConfigured === false ? `<div class="fap-strip warn" style="margin-bottom:16px"><p>Los pagos en línea todavía no activan los planes solos. Mientras tanto usa «Dar acceso a una persona» y avisa al administrador del sitio.</p></div>` : ""}
+        ${(data.review || []).length ? `<section aria-labelledby="aRevT" style="margin-bottom:24px"><h2 id="aRevT" style="font-size:20px;margin-bottom:6px">Compras por asignar</h2><p class="fap-help" style="max-width:62ch;margin-bottom:12px">Estas personas pagaron en línea, pero el sitio no sabe qué plan es. Elige el plan que compró cada una y se activa al tiro; las próximas compras de ese mismo producto se activan solas.</p><div class="fap-items">${data.review.map(porAsignar).join("")}</div></section>` : ""}
         <div class="fap-field"><label for="aQ">Buscar por correo o nombre</label><input id="aQ" type="search" autocomplete="off" value="${esc(q)}"></div>
         <div class="fap-tabs chips" role="group" aria-label="Filtrar accesos" style="margin-bottom:14px">${[["activos", "Activos"], ["vencer", "Por vencer (7 días)"], ["vencidos", "Vencidos"], ["todos", "Todos"]].map(([k, t]) => `<button type="button" data-f="${k}" aria-pressed="${filtro === k}">${t}</button>`).join("")}</div>
         <div id="aList" aria-live="polite">${lista.length ? `<div class="fap-items">${lista.map((a) => { const e = estado(a); return `<article class="fap-card fap-item ${hl === a.email ? "fap-slot flash" : ""}" id="a-${esc(a.id)}"><div class="top"><b>${esc(a.buyerName || a.email)}</b><span class="fap-chip info">${esc(full(a.plan))}</span><span class="fap-chip ${e.k}">${esc(e.t)}</span></div>
@@ -38,6 +53,7 @@
       $$("[data-f]", body).forEach((b) => (b.onclick = () => { filtro = b.dataset.f; paint(); $(`[data-f="${filtro}"]`, body).focus(); }));
       const by = Object.fromEntries(items.map((a) => [a.id, a]));
       $$("[data-q]", body).forEach((b) => (b.onclick = () => quitar(by[b.dataset.q])));
+      $$("[data-pm]", body).forEach((b) => (b.onclick = () => asignar(b.dataset.pm, b.dataset.plan)));
       if (hl) { const c = $(".flash", body); if (c) c.scrollIntoView({ block: "center" }); setTimeout(() => { hl = null; }, 2500); }
     }
     async function load(force) {
@@ -45,6 +61,14 @@
       catch (e) { if (!alive || e.handled) return; body.innerHTML = `<div class="fap-card"><p><b>No se pudo cargar la lista de accesos.</b></p><p class="fap-help">${esc(err(e))}</p><p style="margin-top:12px"><button type="button" class="fap-btn" data-re>Reintentar</button></p></div>`; $("[data-re]", body).onclick = () => load(true); }
     }
     const recargar = () => { FAP.drop("access", "summary"); return load(true); };
+
+    async function asignar(code, plan) {
+      const r = (data.review || []).find((x) => (x.offerCode || x.productId) === code) || {};
+      const ok = await FAP.confirmar({ titulo: `¿Es el ${full(plan)}?`, cuerpo: `<p>Todo lo que llegue del pago en línea con el código <b>${esc(code)}</b> se activará como <b>${esc(full(plan))}</b>${r.email ? `, empezando por la compra de <b>${esc(r.email)}</b>` : ""}.</p><p class="fap-help">Si te equivocas, puedes volver a elegir otro plan para ese código.</p>`, ok: "Sí, asignar plan" });
+      if (ok !== "ok") return;
+      try { const x = await FAP.api("plan-map", { body: { code, plan } }); FAP.aviso(x.changed ? "Listo: el plan quedó asignado y la compra ya se aplicó." : "Listo: el plan quedó asignado.", "ok"); filtro = "todos"; await recargar(); }
+      catch (e) { if (!e.handled) FAP.aviso(err(e), "bad"); }
+    }
 
     async function quitar(a) {
       const r = await FAP.confirmar({ titulo: "¿Quitar este acceso?", cuerpo: `<p><b>${esc(a.buyerName || a.email)}</b><br>${esc(a.email)} · ${esc(full(a.plan))}</p><p>Esta persona dejará de ver el material y de poder preguntar. Podrás volver a darle acceso cuando quieras.</p>`, ok: "Quitar acceso", peligro: true });

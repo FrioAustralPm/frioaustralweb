@@ -48,6 +48,7 @@ function reset() {
     ],
     free_resources: [{ id: "r1", title: "Video gratis", kind: "video_externo", published: true, created_at: "2026-11-17T00:00:00Z" }, { id: "r2", title: "Doc", kind: "archivo", published: false, created_at: "2026-11-16T00:00:00Z" }],
     site_media: [],
+    hotmart_events: [],
   };
   objects = new Set([`plan-material/${MAT}/ebook.pdf`]);
   removed = []; listCalls = 0;
@@ -107,11 +108,17 @@ test("summary: todo el panel en una llamada, solo con datos reales", async () =>
   const r = await call({ url: "/api/admin?action=summary" });
   assert.equal(r.status, 200);
   const b = r.body;
-  assert.deepEqual(b.messages, { people: 2, messages: 3 });
+  assert.deepEqual({ people: b.messages.people, messages: b.messages.messages, total: b.messages.total, writers: b.messages.writers }, { people: 2, messages: 3, total: 4, writers: 2 });
+  assert.equal(b.messages.lastAt, db.messages[2].created_at);
   assert.deepEqual(b.videos, { pending: 1, nextAt: db.videocalls[0].scheduled_at });
-  assert.deepEqual(b.subscribers.byPlan, { basico: 1, pro: 0, premium: 1 });
+  /* x@ e y@ compraron en Hotmart y aún no tienen cuenta: cuentan como suscriptores activos (antes quedaban en 0). */
+  assert.deepEqual(b.subscribers.byPlan, { basico: 1, pro: 2, premium: 1 });
+  assert.equal(b.subscribers.active, 4);
+  assert.equal(b.subscribers.withoutAccount, 2);
+  assert.equal(b.subscribers.accounts, 3);
   assert.equal(b.subscribers.problems, 1);
-  assert.equal(b.subscribers.mrr, 25000);
+  assert.equal(b.subscribers.mrr, 5000 + 20000 + 2 * 10000);
+  assert.deepEqual(b.pagos, { available: true, received: 0, lastAt: null, review: 0 });
   assert.equal(b.expiring, 1, "solo el acceso activo que vence en 7 días");
   assert.deepEqual(b.material.premium, { total: 2, hidden: 1 });
   assert.deepEqual(b.material.basico, { total: 1, hidden: 1 });
