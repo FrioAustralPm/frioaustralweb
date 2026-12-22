@@ -137,8 +137,8 @@ test("cabeceras de seguridad: CSP mínima, anti-iframe ajeno y las del panel gan
 
 test(".vercelignore deja fuera del sitio las pruebas, migraciones y scripts de demo, pero no lo que usa el sitio", () => {
   const lines = fs.readFileSync(path.join(ROOT, ".vercelignore"), "utf8").split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !l.startsWith("#"));
-  for (const p of ["/tests", "/tests-e2e", "/docs", "/supabase", "/servidor_demo.py", "/servidor_demo.ps1", "/rangeserver.py", "/GUIA_DEMO.txt", "/scripts", "/package.json", "/package-lock.json"]) assert.ok(lines.includes(p), p);
-  for (const keep of ["/api", "/assets", "/media", "/index.html", "/vercel.json"]) assert.ok(!lines.some((l) => keep === l || keep.startsWith(l + "/")), keep);
+  for (const p of ["/tests", "/tests-e2e", "/docs", "/supabase", "/servidor_demo.py", "/servidor_demo.ps1", "/rangeserver.py", "/GUIA_DEMO.txt"]) assert.ok(lines.includes(p), p);
+  for (const keep of ["/api", "/assets", "/media", "/index.html", "/vercel.json", "/package.json", "/package-lock.json", "/scripts"]) assert.ok(!lines.some((l) => keep === l || keep.startsWith(l + "/")), keep);
   for (const l of lines) assert.ok(fs.existsSync(path.join(ROOT, l)), `la ruta ignorada existe: ${l}`);
   /* las funciones solo dependen de /api y /assets */
   for (const f of fs.readdirSync(path.join(ROOT, "api"), { recursive: true }).filter((f) => f.endsWith(".js"))) {

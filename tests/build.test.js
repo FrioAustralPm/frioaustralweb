@@ -50,6 +50,10 @@ test("vercel.json publica dist/ y el build no pisa las fuentes", () => {
   assert.equal(pkg.scripts.build, "node scripts/build.js");
   const ignore = read(path.join(root, ".gitignore"));
   assert.match(ignore, /^dist\/?$/m);
+  const vercelIgnore = read(path.join(root, ".vercelignore")).split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !l.startsWith("#"));
+  for (const keep of ["/package.json", "/package-lock.json", "/scripts", "package.json", "scripts"]) {
+    assert.ok(!vercelIgnore.includes(keep), `${keep} debe estar disponible durante el build de Vercel`);
+  }
 });
 
 test("npm run build genera el sitio estático y ofusca assets/*.js", () => {
