@@ -121,7 +121,7 @@ test("no hay claves en el repo (.env.example vacío en secretos)", () => {
 
 test("no queda nada de Flow en el sitio, la API ni la configuración", () => {
   const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => {
-    if ([".git", "media", "tests", "node_modules", "supabase"].includes(e.name)) return [];
+    if ([".git", "media", "tests", "node_modules", "supabase", "dist"].includes(e.name)) return [];
     const p = path.join(d, e.name);
     return e.isDirectory() ? walk(p) : /\.(html|js|json|txt|md|example|py|ps1|bat)$/.test(e.name) || e.name === ".env.example" ? [p] : [];
   });
@@ -129,7 +129,8 @@ test("no queda nada de Flow en el sitio, la API ni la configuración", () => {
     const txt = fs.readFileSync(f, "utf8");
     assert.ok(!/(?<![a-z-])flow(?![a-z-])|FLOW_|flowReady|fa-flow/i.test(txt), `${path.relative(root, f)} menciona Flow`);
   }
-  assert.ok(!fs.existsSync(path.join(root, "api", "flow")) && !fs.existsSync(path.join(root, "api", "cron")) && !fs.existsSync(path.join(root, "scripts")));
+  assert.ok(!fs.existsSync(path.join(root, "api", "flow")) && !fs.existsSync(path.join(root, "api", "cron")));
+  assert.ok(fs.existsSync(path.join(root, "scripts", "build.js")), "el build de producción vive en scripts/build.js");
   assert.ok(!("crons" in JSON.parse(fs.readFileSync(path.join(root, "vercel.json"), "utf8"))));
 });
 

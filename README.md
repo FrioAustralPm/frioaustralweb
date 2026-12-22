@@ -1,6 +1,6 @@
 # Frío Austral — sitio web (v5 Patagonia nocturna)
 
-Sitio estático (HTML/CSS/JS, sin build) + funciones serverless en `/api` (Vercel, Node 20+).
+Sitio estático (HTML/CSS/JS) + funciones serverless en `/api` (Vercel, Node 20+). En local se sirven las fuentes de `assets/`. En producción, `npm run build` copia el sitio a `dist/` y ofusca solo `assets/*.js` (sin source maps); las fuentes del repo no se modifican.
 Base: demo del cliente `demo-cliente` del 5 de noviembre de 2026.
 
 ## Qué hace hoy
@@ -64,7 +64,7 @@ Ver `.env.example`. **Nunca** se suben claves a git.
 
 ## Pasar a producción (checklist)
 
-1. **Vercel**: proyecto `frioaustralweb` (framework *Other*, sin build ni output). Variables en *Production* y *Preview*: las de la tabla; `SUPABASE_SERVICE_ROLE_KEY` y `HOTMART_HOTTOK` como *Sensitive*.
+1. **Vercel**: proyecto `frioaustralweb` (framework *Other*). `vercel.json` fija `buildCommand`: `npm run build` y `outputDirectory`: `dist`, así que no hace falta cambiar el panel. Las funciones de `/api` siguen en la raíz y leen las fuentes de `assets/` (`fa-config.js`, `fa-slots.js`), no el JS ofuscado de `dist/`. Variables en *Production* y *Preview*: las de la tabla; `SUPABASE_SERVICE_ROLE_KEY` y `HOTMART_HOTTOK` como *Sensitive*.
 2. **Supabase → Authentication → URL Configuration**: *Site URL* = `SITE_URL`; agrega `SITE_URL/mi-cuenta.html` en *Redirect URLs* (para recuperar contraseña).
 3. **Migración** `20261119150000_hotmart_accesos.sql` (aditiva) aplicada en el proyecto de Supabase de Frío Austral.
 4. **Cuenta del equipo**: Supabase → *Authentication → Users → Add user* (email + contraseña, *Auto confirm*) y su email en `ADMIN_EMAILS`.
@@ -74,8 +74,10 @@ Ver `.env.example`. **Nunca** se suben claves a git.
 ## Probar en local
 
 ```bash
+npm install                # dependencia de build: javascript-obfuscator
 npm test                   # pruebas (sin red: Supabase y Hotmart simulados)
-python servidor_demo.py    # sitio estático (sin /api)
+npm run build              # genera dist/ con JS ofuscado; no modifica assets/
+python servidor_demo.py    # sitio estático desde las fuentes (sin /api)
 ```
 
 ## Medios
