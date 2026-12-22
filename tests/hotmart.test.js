@@ -68,7 +68,7 @@ function me() {
   });
 }
 
-const T0 = Date.UTC(2026, 10, 19, 15, 0, 0);
+const T0 = Date.now() - 86400000;
 const IN_30D = T0 + 30 * 86400000;
 let n = 0;
 function purchase(event, over = {}) {
